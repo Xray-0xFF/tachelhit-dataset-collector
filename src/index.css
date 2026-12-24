@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-ext-400.css';
+@import '@fontsource/noto-sans-tifinagh/tifinagh-400.css';
+
+/* Colours and typeface follow the printed catalog. */
+@theme {
+  --font-sans: 'IBM Plex Sans Arabic', 'Noto Sans Tifinagh', system-ui, sans-serif;
+  --color-ink: #14284b;
+  --color-body: #334260;
+  --color-muted: #5b6780;
+  --color-line: #d5dae1;
+  --color-field: #8a94a6;
+  --color-mist: #f3f5f8;
+  --color-teal: #0c7565;
+  --color-teal-dark: #095a4e;
+  --color-teal-soft: #e2f1ee;
+  --color-clay: #ab3a24;
+  --color-clay-soft: #fbece8;
+  --color-amber: #8a5a00;
+  --color-amber-soft: #fdf3dc;
+}
+
+@layer base {
+  html { color: var(--color-body); background: #fff; font-family: var(--font-sans); line-height: 1.65; -webkit-text-size-adjust: 100%; }
+  h1, h2, h3, strong { color: var(--color-ink); }
+  h1, h2, h3 { line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  a, button, [role='button'], select, summary, input[type='checkbox'], input[type='radio'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; border-radius: 3px; }
+  input[type='checkbox'], input[type='radio'] { accent-color: var(--color-teal); }
+  textarea { resize: vertical; }
+}
+
+@layer utilities {
+  .field { @apply w-full rounded-md border border-field bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-clay aria-invalid:ring-1 aria-invalid:ring-clay; }
+  .nums { font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

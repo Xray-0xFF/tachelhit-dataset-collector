@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { useI18n } from '../lib/i18n'
+import { newRequestId, submit, SubmitError, type ConsentChoices, type Draft, type Receipt } from '../lib/submit'
+import type { StringKey } from '../lib/strings'
+import type { Topic } from '../lib/types'
+import { Ar, Button, Notice } from './ui'
+
+export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; topic: Topic | undefined; onBack: () => void; onDone: (r: Receipt) => void }) {
+  const { t } = useI18n()
+  // Retrying with the same ID continues the same submission. Changing a consent
+  // choice needs a new ID, because the first attempt stored the old choice.
+  const [requestId, setRequestId] = useState(newRequestId)
+  const [consent, setConsent] = useState<ConsentChoices>({ research: false, adult_or_guardian: false, public_release: false, voice_synthesis: false })
+  const [showMissing, setShowMissing] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState<StringKey | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const sending = progress !== null
+  useEffect(() => heading.current?.focus(), [])
+  useEffect(() => {
+    if (!sending) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [sending])
+
+  async function send() {
+    if (!consent.research || !consent.adult_or_guardian) return setShowMissing(true)
+    setError(null)
+    setProgress(0)
+    try {
+      onDone(await submit(requestId, draft, consent, setProgress))
+    } catch (e) {
+      setError(e instanceof SubmitError ? e.key : 'err_unknown')
+      setProgress(null)
+    }
+  }
+
+  const check = (key: keyof ConsentChoices, label: StringKey, required: boolean) => (
+    <label className="flex items-start gap-3 py-1.5">
+      <input type="checkbox" className="mt-1 size-5 shrink-0" checked={consent[key]} disabled={sending} aria-required={required}
+        onChange={(e) => { setConsent({ ...consent, [key]: e.target.checked }); setRequestId(newRequestId()); setShowMissing(false) }} />
+      <span className="text-ink">{t(label)} <span className="text-sm text-muted">({t(required ? 'required' : 'optional')})</span></span>
+    </label>
+  )
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 ref={heading} tabIndex={-1} className="mb-5 text-2xl outline-none">{t('review_title')}</h1>
+      <dl className="grid gap-4 rounded-lg border border-line p-4 sm:p-5">
+        {topic && <Row label={t('topic')}><span className="nums" dir="ltr">{topic.topic_id}</span> · <Ar>{topic.title_ar}</Ar></Row>}
+        {draft.transcription && (
+          <>
+            {draft.audio[0] && <Row label={t('your_recording')}><audio controls src={draft.audio[0].clip.url} className="mt-1 w-full" /></Row>}
+            <Row label={t(draft.task_type === 'C' ? 'reading_text' : 'transcription')}><Text>{draft.transcription.text}</Text></Row>
+            {draft.transcription.translation_text?.trim() && <Row label={`${t('translation')} · ${t(`lang_${draft.transcription.translation_language!}`)}`}><Text>{draft.transcription.translation_text}</Text></Row>}
+          </>
+        )}
+        {draft.question_answers?.map((q, i) => {
+          const audio = draft.audio.find((a) => a.question_position === i + 1)
+          return (
+            <div key={i} className="grid gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
+              <Row label={`${t('question')} ${i + 1} · ${t(`lang_${q.question_language}`)}`}><Text>{q.question_text}</Text></Row>
+              <Row label={t('answer')}><Text>{q.answer_text}</Text>{audio && <audio controls src={audio.clip.url} className="mt-2 w-full" />}</Row>
+              {q.alternative_answer.trim() && <Row label={t('alternative')}><Text>{q.alternative_answer}</Text></Row>}
+              {q.context.trim() && <Row label={t('context')}><Text>{q.context}</Text></Row>}
+            </div>
+          )
+        })}
+        {draft.translations?.map((p, i) => (
+          <div key={i} className="grid gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
+            <Row label={t(`lang_${p.source_language}`)}><Text>{p.source_text}</Text></Row>
+            <Row label={t(`lang_${p.target_language}`)}><Text>{p.target_text}</Text></Row>
+            {p.context.trim() && <Row label={t('context')}><Text>{p.context}</Text></Row>}
+          </div>
+        ))}
+        {draft.dialect.trim() && <Row label={t('region')}><bdi>{draft.dialect}</bdi></Row>}
+        {draft.notes.trim() && <Row label={t('notes')}><Text>{draft.notes}</Text></Row>}
+      </dl>
+      <Button look="quiet" className="mt-2 px-0!" disabled={sending} onClick={onBack}>{t('back_edit')}</Button>
+
+      <section aria-labelledby="consent" className="mt-6 rounded-lg bg-mist p-4 sm:p-5">
+        <h2 id="consent" className="mb-2 text-lg">{t('consent_title')}</h2>
+        <p>{t('consent_summary')} {t('privacy_3')} <Link to="/data-use" target="_blank" className="text-teal-dark underline underline-offset-4">{t('read_policy')}</Link></p>
+        <div className="mt-3">
+          {check('research', 'consent_research', true)}
+          {check('adult_or_guardian', 'consent_age', true)}
+          {check('public_release', 'consent_public', false)}
+          {draft.audio.length > 0 && check('voice_synthesis', 'consent_voice', false)}
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-4">
+        {showMissing && <Notice tone="error">{t('consent_missing')}</Notice>}
+        {error && <Notice tone="error"><strong className="block font-medium text-clay">{t('not_saved')}</strong>{t(error)}</Notice>}
+        {sending && (
+          <div role="status">
+            <p className="mb-2 text-ink">{draft.audio.length ? t('uploading', { p: progress }) : t('sending')} {t('keep_open')}</p>
+            {draft.audio.length > 0 && <progress max={100} value={progress} aria-hidden className="h-2 w-full accent-teal" />}
+          </div>
+        )}
+        <Button className="min-h-13 w-full px-8 sm:w-auto sm:justify-self-start" busy={sending} onClick={() => void send()}>{t(error ? 'retry' : 'submit')}</Button>
+      </div>
+    </div>
+  )
+}
+
+const Row = ({ label, children }: { label: string; children: ReactNode }) => <div><dt className="text-sm text-muted">{label}</dt><dd className="text-ink">{children}</dd></div>
+const Text = ({ children }: { children: string }) => <p dir="auto" className="whitespace-pre-wrap">{children.trim()}</p>
