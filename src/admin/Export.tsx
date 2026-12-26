@@ -6,7 +6,7 @@ import { useCatalog } from '../lib/catalog'
 import { audioName, audioParts, audioRows, qaRows, textRows, toCsv, toJson, toJsonl, translationRows, type AudioItem, type Row } from '../lib/export'
 import { supabase } from '../lib/supabase'
 import type { ExportRecord, Status } from '../lib/types'
-import { PageTitle, STATUS_NAMES, TYPE_NAMES, megabytes, message } from './shared'
+import { PageTitle, STATUS_NAMES, TYPE_NAMES, megabytes, message, toolbar } from './shared'
 
 const PAGE = 200
 const PART_BYTES = 150 * 1024 * 1024
@@ -110,7 +110,7 @@ export function ExportPage() {
   return (
     <>
       <PageTitle>Export</PageTitle>
-      <form className="grid gap-4 rounded-lg bg-mist p-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(e) => {
+      <form className={`${toolbar} gap-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-3`} onSubmit={(e) => {
         e.preventDefault()
         void work('Loading records…', async () => setRecords(await fetchRecords(filters, (n) => setBusy(`Loading records: ${n}`))))
       }}>
@@ -123,7 +123,7 @@ export function ExportPage() {
         <Field label="Dialect or region contains"><Input dir="auto" value={f.dialect} onChange={(e) => change({ dialect: e.target.value })} /></Field>
         <Field label="Received from"><Input type="date" value={f.from} onChange={(e) => change({ from: e.target.value })} /></Field>
         <Field label="Received until"><Input type="date" value={f.to} onChange={(e) => change({ to: e.target.value })} /></Field>
-        <Button type="submit" busy={busy?.startsWith('Loading')} disabled={busy !== null} className="justify-self-start">Prepare export</Button>
+        <Button type="submit" busy={busy?.startsWith('Loading')} disabled={busy !== null} className="min-h-12 justify-self-start px-6 sm:col-span-full">Prepare export</Button>
       </form>
 
       <div aria-live="polite" className="my-5 grid gap-3">
@@ -135,8 +135,8 @@ export function ExportPage() {
 
       {records && records.length > 0 && (
         <>
-          <h2 className="mb-2 text-lg">{records.length} submission(s) ready</h2>
-          <ul className="border-t border-ink">
+          <h2 className="mb-3 text-xl">{records.length} submission(s) ready</h2>
+          <ul className="border-t-2 border-ink">
             {sets.map(([label, name, rows, formats]) => (
               <li key={name} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3">
                 <p className="flex-1 basis-56"><span className="font-medium text-ink">{label}</span> <span className="nums text-muted">{rows.length} rows</span></p>

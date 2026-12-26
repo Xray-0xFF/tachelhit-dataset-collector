@@ -4,6 +4,7 @@ import { useI18n } from '../lib/i18n'
 import { newRequestId, submit, SubmitError, type ConsentChoices, type Draft, type Receipt } from '../lib/submit'
 import type { StringKey } from '../lib/strings'
 import type { Topic } from '../lib/types'
+import { Player } from './Player'
 import { Ar, Button, Notice } from './ui'
 
 export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; topic: Topic | undefined; onBack: () => void; onDone: (r: Receipt) => void }) {
@@ -38,21 +39,21 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
   }
 
   const check = (key: keyof ConsentChoices, label: StringKey, required: boolean) => (
-    <label className="flex items-start gap-3 py-1.5">
+    <label className="flex items-start gap-3 rounded-md border border-line p-3.5 transition-colors hover:border-field has-checked:border-teal has-checked:bg-teal-soft">
       <input type="checkbox" className="mt-1 size-5 shrink-0" checked={consent[key]} disabled={sending} aria-required={required}
         onChange={(e) => { setConsent({ ...consent, [key]: e.target.checked }); setRequestId(newRequestId()); setShowMissing(false) }} />
-      <span className="text-ink">{t(label)} <span className="text-sm text-muted">({t(required ? 'required' : 'optional')})</span></span>
+      <span className="text-ink">{t(label)} <span className={`text-sm ${required ? 'font-semibold text-ink' : 'text-muted'}`}>({t(required ? 'required' : 'optional')})</span></span>
     </label>
   )
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 ref={heading} tabIndex={-1} className="mb-5 text-2xl outline-none">{t('review_title')}</h1>
-      <dl className="grid gap-4 rounded-lg border border-line p-4 sm:p-5">
+    <div>
+      <h1 ref={heading} tabIndex={-1} className="mb-5 text-3xl outline-none">{t('review_title')}</h1>
+      <dl className="grid gap-4 border-y-2 border-ink py-5">
         {topic && <Row label={t('topic')}><span className="nums" dir="ltr">{topic.topic_id}</span> · <Ar>{topic.title_ar}</Ar></Row>}
         {draft.transcription && (
           <>
-            {draft.audio[0] && <Row label={t('your_recording')}><audio controls src={draft.audio[0].clip.url} className="mt-1 w-full" /></Row>}
+            {draft.audio[0] && <Row label={t('your_recording')}><div className="mt-1.5"><Player blob={draft.audio[0].clip.blob} url={draft.audio[0].clip.url} seconds={draft.audio[0].clip.seconds} /></div></Row>}
             <Row label={t(draft.task_type === 'C' ? 'reading_text' : 'transcription')}><Text>{draft.transcription.text}</Text></Row>
             {draft.transcription.translation_text?.trim() && <Row label={`${t('translation')} · ${t(`lang_${draft.transcription.translation_language!}`)}`}><Text>{draft.transcription.translation_text}</Text></Row>}
           </>
@@ -62,7 +63,7 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
           return (
             <div key={i} className="grid gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
               <Row label={`${t('question')} ${i + 1} · ${t(`lang_${q.question_language}`)}`}><Text>{q.question_text}</Text></Row>
-              <Row label={t('answer')}><Text>{q.answer_text}</Text>{audio && <audio controls src={audio.clip.url} className="mt-2 w-full" />}</Row>
+              <Row label={t('answer')}><Text>{q.answer_text}</Text>{audio && <div className="mt-2"><Player blob={audio.clip.blob} url={audio.clip.url} seconds={audio.clip.seconds} /></div>}</Row>
               {q.alternative_answer.trim() && <Row label={t('alternative')}><Text>{q.alternative_answer}</Text></Row>}
               {q.context.trim() && <Row label={t('context')}><Text>{q.context}</Text></Row>}
             </div>
@@ -80,10 +81,10 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
       </dl>
       <Button look="quiet" className="mt-2 px-0!" disabled={sending} onClick={onBack}>{t('back_edit')}</Button>
 
-      <section aria-labelledby="consent" className="mt-6 rounded-lg bg-mist p-4 sm:p-5">
-        <h2 id="consent" className="mb-2 text-lg">{t('consent_title')}</h2>
-        <p>{t('consent_summary')} {t('privacy_3')} <Link to="/data-use" target="_blank" className="text-teal-dark underline underline-offset-4">{t('read_policy')}</Link></p>
-        <div className="mt-3">
+      <section aria-labelledby="consent" className="mt-8">
+        <h2 id="consent" className="mb-2 text-xl">{t('consent_title')}</h2>
+        <p>{t('consent_summary')} {t('privacy_3')} <Link to="/data-use" target="_blank" className="link">{t('read_policy')}</Link></p>
+        <div className="mt-4 grid gap-2">
           {check('research', 'consent_research', true)}
           {check('adult_or_guardian', 'consent_age', true)}
           {check('public_release', 'consent_public', false)}
@@ -97,14 +98,14 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
         {sending && (
           <div role="status">
             <p className="mb-2 text-ink">{draft.audio.length ? t('uploading', { p: progress }) : t('sending')} {t('keep_open')}</p>
-            {draft.audio.length > 0 && <progress max={100} value={progress} aria-hidden className="h-2 w-full accent-teal" />}
+            {draft.audio.length > 0 && <progress max={100} value={progress} aria-hidden className="h-2.5 w-full accent-teal" />}
           </div>
         )}
-        <Button className="min-h-13 w-full px-8 sm:w-auto sm:justify-self-start" busy={sending} onClick={() => void send()}>{t(error ? 'retry' : 'submit')}</Button>
+        <Button className="min-h-14 w-full px-8 text-lg sm:w-auto sm:justify-self-start" busy={sending} onClick={() => void send()}>{t(error ? 'retry' : 'submit')}</Button>
       </div>
     </div>
   )
 }
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) => <div><dt className="text-sm text-muted">{label}</dt><dd className="text-ink">{children}</dd></div>
+const Row = ({ label, children }: { label: string; children: ReactNode }) => <div><dt className="text-sm text-muted">{label}</dt><dd className="text-lg text-ink">{children}</dd></div>
 const Text = ({ children }: { children: string }) => <p dir="auto" className="whitespace-pre-wrap">{children.trim()}</p>

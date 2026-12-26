@@ -1,13 +1,13 @@
 # Tests and known limits
 
-Run on 24 December 2026 against a local Supabase (PostgreSQL 17, Auth, Storage) in Docker, with Chrome.
+Run on 26 December 2026, after the redesign, against a local Supabase (PostgreSQL 17, Auth, Storage) in Docker, with Chrome.
 
 | Suite | Result | Covers |
 | --- | --- | --- |
 | `npm run catalog:validate` | 12 of 12 checks pass | 30 categories, 334 topics, unique IDs, counts against the PDF's own table of contents, and the letters of every title and question against a second PDF reader |
 | `npm test` | 24 of 24 pass | Audio type detection, export formats, CSV escaping, form validation, YouTube links, search, translations |
 | `npm run test:db` | 39 of 39 pass | Imported catalog, all contribution types, 14 kinds of invalid input, rate limit, storage rules, access control, review, progress, export, withdrawal |
-| `npm run test:e2e` | 24 of 24 pass | Recording, playback, replacement, uploads, dropped connection, consent, sign-in and sign-out, review, ZIP contents, the explainer video, layout from 320 to 1280 px, right-to-left, and automated WCAG 2.1 AA checks in three languages |
+| `npm run test:e2e` | 24 of 24 pass | Recording, the player's controls, replacement, uploads, dropped connection, consent, sign-in and sign-out, review, ZIP contents, the explainer video, layout from 320 to 1280 px, right-to-left, and automated WCAG 2.1 AA checks in three languages, including while recording, at review and on the receipt |
 
 The page images of the PDF were also compared by eye with the extracted text.
 
@@ -26,6 +26,7 @@ To run them: `npm run db:start`, fill in `.env.local`, then the commands above. 
 
 - The server checks a file's size and declared type, not its content. The browser checks the content before upload, and the review page warns the administrator if a file is not what it claims to be.
 - Files are limited to 25 MB. That is about 4 minutes of 48 kHz mono WAV, or over 30 minutes of a browser recording.
+- The waveform is drawn only if the browser can decode the file. Playback works without it.
 - Recording duration is reported by the contributor's browser.
 - Text typed in a form is lost if the page is closed before sending.
 - "Needs correction" is a note to reviewers. Contributors are anonymous, so they cannot be asked to fix anything.

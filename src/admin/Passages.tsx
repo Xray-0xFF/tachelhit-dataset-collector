@@ -3,7 +3,7 @@ import { Button, Field, Notice, Select, TextArea } from '../components/ui'
 import { supports, useCatalog } from '../lib/catalog'
 import { supabase } from '../lib/supabase'
 import type { Passage, Script } from '../lib/types'
-import { Any, Loaded, PageTitle, message, useLoad } from './shared'
+import { Any, Empty, Loaded, PageTitle, message, useLoad } from './shared'
 
 const SCRIPT_NAMES: Record<Script, string> = { arabic: 'Arabic script', tifinagh: 'Tifinagh', latin: 'Latin script' }
 
@@ -32,8 +32,8 @@ export function Passages() {
   return (
     <>
       <PageTitle>Reading texts</PageTitle>
-      <p className="mb-5 max-w-prose">Texts for contributors to read aloud (type C). The PDF catalog contains none, so everything here is your own addition and is labelled that way on the website.</p>
-      <form className="mb-8 grid max-w-2xl gap-4 rounded-lg bg-mist p-4" onSubmit={async (e) => {
+      <p className="-mt-3 mb-5 max-w-prose">Texts for contributors to read aloud (type C). The PDF catalog contains none, so everything here is your own addition and is labelled that way on the website.</p>
+      <form className="mb-8 grid max-w-3xl gap-4 rounded-md bg-mist p-4 sm:p-6" onSubmit={async (e) => {
         e.preventDefault()
         // Several sentences can be pasted at once, one per line.
         const rows = text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => ({ topic_id: topicId, text: line, script }))
@@ -51,8 +51,8 @@ export function Passages() {
         <Button type="submit" busy={busy} className="justify-self-start">Add</Button>
       </form>
       <Loaded from={list}>
-        {(rows) => !rows.length ? <p>No reading texts yet.{settings.allow_own_reading_text && ' Contributors can still write their own text and read it.'}</p> : (
-          <ul className="border-t border-ink">
+        {(rows) => !rows.length ? <Empty>No reading texts yet.{settings.allow_own_reading_text && ' Contributors can still write their own text and read it.'}</Empty> : (
+          <ul className="border-t-2 border-ink">
             {rows.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3">
                 <div className="min-w-0 flex-1 basis-72"><p className="text-sm text-muted">{p.topic_id} <Any>{topicById.get(p.topic_id)?.title_ar}</Any> · {SCRIPT_NAMES[p.script]}{!p.is_active && ' · hidden'}</p><p className="text-lg text-ink"><Any>{p.text}</Any></p></div>

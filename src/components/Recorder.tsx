@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AUDIO_ACCEPT, formatTime, makeClip, recordingFormat, type Clip } from '../lib/audio'
 import { useI18n } from '../lib/i18n'
 import type { StringKey } from '../lib/strings'
+import { Player } from './Player'
 import { Button, Notice } from './ui'
 
-const BARS = 28
+const BARS = 36
 
 export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip: Clip | null; onChange: (c: Clip | null) => void; maxSeconds: number; label: string; compact?: boolean }) {
   const { t } = useI18n()
@@ -110,7 +111,7 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
           setProblem(null)
           if (file) void accept(file, file.name, null)
         }} />
-      <Button look={format ? 'quiet' : 'secondary'} onClick={() => fileRef.current?.click()}>
+      <Button look={compact ? (format ? 'quiet' : 'secondary') : 'light'} onClick={() => fileRef.current?.click()}>
         <Upload aria-hidden className="size-4" /> {t('or_upload')}
       </Button>
     </>
@@ -118,13 +119,10 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
 
   if (clip) {
     return (
-      <div role="group" aria-label={label} className="rounded-lg border border-line p-4">
-        <p className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-medium text-ink">{clip.filename ? <bdi>{clip.filename}</bdi> : t('your_recording')}</span>
-          {clip.seconds !== null && <span className="nums text-muted" dir="ltr">{formatTime(clip.seconds)}</span>}
-        </p>
-        <audio controls src={clip.url} className="w-full" />
-        {clip.quiet ? <div className="mt-3"><Notice tone="warning">{t('too_quiet')}</Notice></div> : <p className="mt-2 text-sm text-muted">{t('listen_first')}</p>}
+      <div role="group" aria-label={label} className="rounded-md border-2 border-teal p-4 sm:p-5">
+        <p className="mb-3 font-semibold text-ink">{clip.filename ? <bdi className="break-all">{clip.filename}</bdi> : t('your_recording')}</p>
+        <Player blob={clip.blob} url={clip.url} seconds={clip.seconds} />
+        {clip.quiet ? <div className="mt-4"><Notice tone="warning">{t('too_quiet')}</Notice></div> : <p className="mt-3 text-sm text-muted">{t('listen_first')}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {format && <Button look="secondary" onClick={() => { discard(); void start() }}><RotateCcw aria-hidden className="size-4" /> {t('record_again')}</Button>}
           <Button look="quiet" onClick={discard}><Trash2 aria-hidden className="size-4" /> {t('delete')}</Button>
@@ -133,37 +131,55 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
     )
   }
 
+  // The panel keeps its size when recording starts, so the button to stop is where the button to start was.
+  const panel = 'on-dark grid min-h-64 content-center justify-items-center gap-4 rounded-md p-5 text-center text-white'
   if (phase === 'recording') {
     return (
-      <div role="group" aria-label={label} className="rounded-lg border-2 border-clay p-4 text-center">
-        <p className="flex items-center justify-center gap-3 text-clay">
-          <span role="status" className="flex items-center gap-2 font-medium"><span aria-hidden className="size-2.5 animate-pulse rounded-full bg-clay" />{t('recording')}</span>
-          <span className="nums text-xl font-medium" dir="ltr" data-testid="timer">{formatTime(seconds)}</span>
+      <div role="group" aria-label={label} className={`${panel} bg-clay`}>
+        <p className="flex items-center justify-center gap-4">
+          <span role="status" className="flex items-center gap-2 font-medium"><span aria-hidden className="size-2.5 animate-pulse rounded-full bg-white" />{t('recording')}</span>
+          <span className="nums text-3xl leading-none font-semibold" dir="ltr" data-testid="timer">{formatTime(seconds)}</span>
         </p>
-        <div aria-hidden dir="ltr" className="my-4 flex h-12 items-center justify-center gap-1">
+        <div aria-hidden dir="ltr" className="flex h-16 w-full max-w-md items-center justify-center gap-1">
           {Array.from({ length: BARS }, (_, i) => levels[levels.length - BARS + i] ?? 0).map((v, i) => (
-            <span key={i} className="w-1.5 rounded-full bg-clay" style={{ height: `${Math.max(8, Math.min(100, Math.sqrt(v) * 120))}%` }} />
+            <span key={i} className="flex-1 bg-white" style={{ height: `${Math.max(4, Math.min(100, Math.sqrt(v) * 120))}%` }} />
           ))}
         </div>
-        <Button className="bg-clay! hover:bg-ink!" onClick={() => stopRef.current?.()}><Square aria-hidden className="size-4 fill-current" /> {t('record_stop')}</Button>
+        <Button className="min-h-14 bg-white! px-7 text-lg text-clay-dark! hover:bg-clay-soft!" onClick={() => stopRef.current?.()}><Square aria-hidden className="size-5 fill-current" /> {t('record_stop')}</Button>
       </div>
     )
   }
 
+  const problems = (
+    <>
+      {!format && <div className="mt-3"><Notice tone="warning">{t('mic_unsupported')}</Notice></div>}
+      {problem && <div className="mt-3"><Notice tone="error">{t(problem)}</Notice></div>}
+    </>
+  )
+  if (compact) {
+    return (
+      <div role="group" aria-label={label}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {format && <Button look="secondary" busy={phase === 'starting'} onClick={() => void start()}><Mic aria-hidden className="size-5 text-clay" /> {t('record_start')}</Button>}
+          {pickFile}
+        </div>
+        {problems}
+      </div>
+    )
+  }
   return (
-    <div role="group" aria-label={label}>
-      {!compact && format && <p className="mb-3 text-sm text-muted">{t('record_help')}</p>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div>
+      {format && <p className="mb-3">{t('record_help')}</p>}
+      <div role="group" aria-label={label} className={`${panel} bg-ink`}>
         {format && (
-          <Button look={compact ? 'secondary' : 'primary'} className={compact ? '' : 'min-h-13! px-6'} busy={phase === 'starting'} onClick={() => void start()}>
-            <Mic aria-hidden className="size-5" /> {t('record_start')}
+          <Button className="min-h-16 bg-white! px-7 text-lg text-ink! hover:bg-sun!" busy={phase === 'starting'} onClick={() => void start()}>
+            {phase !== 'starting' && <Mic aria-hidden className="size-6 text-clay" />} {t('record_start')}
           </Button>
         )}
         {pickFile}
+        <p className="text-sm text-white/80">{format && <>{t('mic_note')} {t('max_length', { m: formatTime(maxSeconds) })}.<br /></>}{t('upload_formats')}.</p>
       </div>
-      {!compact && <p className="mt-2 text-sm text-muted">{format && <>{t('mic_note')} {t('max_length', { m: formatTime(maxSeconds) })}. </>}{t('upload_formats')}.</p>}
-      {!format && <div className="mt-3"><Notice tone="warning">{t('mic_unsupported')}</Notice></div>}
-      {problem && <div className="mt-3"><Notice tone="error">{t(problem)}</Notice></div>}
+      {problems}
     </div>
   )
 }

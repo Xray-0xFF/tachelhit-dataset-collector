@@ -20,10 +20,10 @@ const MESSAGES: Record<string, string> = {
 export const message = (e: { message?: string } | null | undefined) => MESSAGES[e?.message ?? ''] ?? `Something went wrong: ${e?.message || 'no answer from the server'}`
 
 const STATUS_STYLE: Record<Status, string> = {
-  pending: 'bg-amber-soft text-amber', approved: 'bg-teal-soft text-teal-dark', rejected: 'bg-clay-soft text-clay',
+  pending: 'bg-sun text-ink', approved: 'bg-teal text-white', rejected: 'bg-clay-soft text-clay ring-1 ring-clay ring-inset',
   needs_correction: 'bg-mist text-ink ring-1 ring-field ring-inset', withdrawn: 'bg-mist text-muted',
 }
-export const StatusBadge = ({ status }: { status: Status }) => <span className={`inline-block rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap ${STATUS_STYLE[status]}`}>{STATUS_NAMES[status]}</span>
+export const StatusBadge = ({ status }: { status: Status }) => <span className={`inline-block rounded-sm px-2 py-0.5 text-sm font-medium whitespace-nowrap ${STATUS_STYLE[status]}`}>{STATUS_NAMES[status]}</span>
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '–')
 export const megabytes = (n: number) => n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toLocaleString('en', { maximumFractionDigits: 1 })} MB`
@@ -58,9 +58,12 @@ export function AdminGate({ children }: { children: ReactNode }) {
   if (state.status === 'error') return <Notice tone="error" action={<Button look="secondary" onClick={reload}>Try again</Button>}>The catalog could not be loaded.</Notice>
   return children
 }
-export const PageTitle = ({ children, aside }: { children: ReactNode; aside?: ReactNode }) => <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl">{children}</h1>{aside}</div>
+export const PageTitle = ({ children, aside }: { children: ReactNode; aside?: ReactNode }) => <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl">{children}</h1>{aside}</div>
 
 /** Text may be Arabic, Tifinagh or Latin, so each piece picks its own direction. */
 export const Any = ({ children, className = '' }: { children: ReactNode; className?: string }) => <bdi dir="auto" className={className}>{children}</bdi>
-export const th = 'px-3 py-2 text-start text-sm font-medium text-muted whitespace-nowrap'
-export const td = 'px-3 py-2 align-top'
+export const th = 'px-3 py-2 text-start text-sm font-semibold text-ink whitespace-nowrap'
+export const td = 'px-3 py-2.5 align-top'
+/** Filters above a list. */
+export const toolbar = 'grid gap-3 rounded-md bg-mist p-4'
+export const Empty = ({ children }: { children: ReactNode }) => <p className="border-y border-line py-12 text-center text-lg text-ink">{children}</p>

@@ -5,7 +5,7 @@ import { useCatalog } from '../lib/catalog'
 import { useQueryFilters } from '../lib/query'
 import { supabase } from '../lib/supabase'
 import type { SubmissionListRow } from '../lib/types'
-import { Any, Loaded, PageTitle, STATUS_NAMES, StatusBadge, TYPE_NAMES, td, th, useLoad, when } from './shared'
+import { Any, Empty, Loaded, PageTitle, STATUS_NAMES, StatusBadge, TYPE_NAMES, td, th, toolbar, useLoad, when } from './shared'
 
 const PAGE = 25
 const SORTS = { record_code: 'seq', submitted_at: 'submitted_at', topic_id: 'topic_id', task_type: 'task_type', status: 'status' } as const
@@ -36,7 +36,7 @@ export function Submissions() {
 
   const heading = (key: keyof typeof SORTS, label: string) => (
     <th className={th} aria-sort={sort === key ? (ascending ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="inline-flex min-h-8 items-center gap-1 hover:text-ink" onClick={() => set({ sort: key, dir: sort === key && !ascending ? 'asc' : '' })}>
+      <button type="button" className="inline-flex min-h-8 items-center gap-1 underline-offset-4 hover:underline" onClick={() => set({ sort: key, dir: sort === key && !ascending ? 'asc' : '' })}>
         {label}{sort === key && (ascending ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />)}
       </button>
     </th>
@@ -44,28 +44,43 @@ export function Submissions() {
   return (
     <>
       <PageTitle>Submissions</PageTitle>
-      <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: String(new FormData(e.currentTarget).get('q')) }) }} className="mb-5 grid gap-3 rounded-lg bg-mist p-4 sm:grid-cols-3 xl:grid-cols-6">
-        <Field label="Search"><Input key={get('q')} name="q" type="search" dir="auto" defaultValue={get('q')} placeholder="TCH-…, P0001, topic" onBlur={(e) => e.target.value !== get('q') && set({ q: e.target.value })} /></Field>
-        <Field label="Status"><Select value={get('status')} onChange={(e) => set({ status: e.target.value })}><option value="">Any</option>{Object.entries(STATUS_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+      <div role="group" aria-label="Status" className="mb-4 flex overflow-x-auto border-b border-line">
+        {[['', 'All'], ...Object.entries(STATUS_NAMES)].map(([k, v]) => (
+          <button key={k} type="button" aria-pressed={get('status') === k} onClick={() => set({ status: k! })} className={`min-h-11 shrink-0 border-b-4 px-3.5 text-ink focus-visible:-outline-offset-4 ${get('status') === k ? 'border-teal font-semibold' : 'border-transparent hover:border-line'}`}>{v}</button>
+        ))}
+      </div>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: String(new FormData(e.currentTarget).get('q')) }) }} className={`${toolbar} mb-5 grid-cols-2 lg:grid-cols-[minmax(12rem,1.5fr)_repeat(3,1fr)_auto]`}>
+        <div className="col-span-2 lg:col-span-1"><Field label="Search"><Input key={get('q')} name="q" type="search" dir="auto" defaultValue={get('q')} placeholder="TCH-…, P0001, topic" onBlur={(e) => e.target.value !== get('q') && set({ q: e.target.value })} /></Field></div>
         <Field label="Type"><Select value={get('type')} onChange={(e) => set({ type: e.target.value })}><option value="">Any</option>{Object.entries(TYPE_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Field label="Category"><Select value={get('category')} onChange={(e) => set({ category: e.target.value })}><option value="">Any</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.id} · {c.name_en}</option>)}</Select></Field>
         <Field label="Verified"><Select value={get('verified')} onChange={(e) => set({ verified: e.target.value })}><option value="">Any</option><option value="yes">Everything verified</option><option value="no">Not fully verified</option></Select></Field>
-        <label className="flex min-h-11 items-center gap-2 self-end"><input type="checkbox" className="size-5" checked={Boolean(get('duplicate'))} onChange={(e) => set({ duplicate: e.target.checked ? '1' : '' })} />Possible duplicates</label>
+        <label className="flex min-h-11 items-center gap-2 self-end text-ink"><input type="checkbox" className="size-5" checked={Boolean(get('duplicate'))} onChange={(e) => set({ duplicate: e.target.checked ? '1' : '' })} />Possible duplicates</label>
       </form>
       <Loaded from={result}>
-        {({ rows, count }) => !rows.length ? <p className="rounded-lg bg-mist p-6">No submissions match these filters.</p> : (
+        {({ rows, count }) => !rows.length ? <Empty>No submissions match these filters.</Empty> : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-4xl border-t border-ink">
-                <thead><tr className="border-b border-line">{heading('record_code', 'ID')}{heading('status', 'Status')}{heading('task_type', 'Type')}{heading('topic_id', 'Topic')}<th className={th}>Category</th><th className={th}>Contributor</th><th className={th}>Region</th>{heading('submitted_at', 'Received')}</tr></thead>
+            <ul className="border-t-2 border-ink md:hidden">
+              {rows.map((r) => (
+                <li key={r.id} className="border-b border-line">
+                  <Link to={`/admin/submissions/${r.id}`} className="grid gap-1 py-3">
+                    <span className="flex items-center justify-between gap-3"><span className="nums font-semibold text-teal-dark underline underline-offset-4">{r.record_code}</span><StatusBadge status={r.status} /></span>
+                    <span className="text-ink">{r.topic_id && <span className="nums">{r.topic_id} </span>}<Any>{r.topic_title ?? 'No catalog topic'}</Any></span>
+                    <span className="text-sm text-muted">{[TYPE_NAMES[r.task_type], r.contributor_code, when(r.submitted_at)].filter(Boolean).join(' · ')}</span>
+                    {r.possible_duplicate && <span className="text-sm font-medium text-amber">Possible duplicate</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-4xl">
+                <thead><tr className="border-b-2 border-ink">{heading('record_code', 'ID')}{heading('status', 'Status')}{heading('task_type', 'Type')}{heading('topic_id', 'Topic')}<th className={th}>Contributor</th><th className={th}>Region</th>{heading('submitted_at', 'Received')}</tr></thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.id} className="border-b border-line hover:bg-mist">
-                      <td className={td}><Link to={`/admin/submissions/${r.id}`} className="nums font-medium whitespace-nowrap text-teal-dark underline underline-offset-4">{r.record_code}</Link></td>
-                      <td className={td}><StatusBadge status={r.status} />{r.possible_duplicate && <span className="block text-sm text-amber">Possible duplicate</span>}</td>
+                    <tr key={r.id} className="border-b border-line transition-colors hover:bg-sun-soft">
+                      <td className={td}><Link to={`/admin/submissions/${r.id}`} className="nums font-semibold whitespace-nowrap text-teal-dark underline underline-offset-4">{r.record_code}</Link></td>
+                      <td className={td}><StatusBadge status={r.status} />{r.possible_duplicate && <span className="mt-0.5 block text-sm font-medium text-amber">Possible duplicate</span>}</td>
                       <td className={`${td} whitespace-nowrap`}>{TYPE_NAMES[r.task_type]}</td>
-                      <td className={td}>{r.topic_id ? <><span className="nums font-medium text-ink">{r.topic_id}</span> <Any>{r.topic_title}</Any></> : '–'}</td>
-                      <td className={`${td} text-sm`}>{r.category_name_en ?? '–'}</td>
+                      <td className={td}>{r.topic_id ? <><span className="nums font-medium text-ink">{r.topic_id}</span> <Any className="text-ink">{r.topic_title}</Any><span className="block text-sm text-muted">{r.category_name_en}</span></> : '–'}</td>
                       <td className={`${td} nums`}>{r.contributor_code ?? '–'}</td>
                       <td className={`${td} text-sm`}><Any>{r.dialect ?? '–'}</Any></td>
                       <td className={`${td} text-sm whitespace-nowrap`}>{when(r.submitted_at)}</td>

@@ -2,43 +2,64 @@
 @import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 @import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
 @import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
 @import '@fontsource/ibm-plex-sans-arabic/latin-ext-400.css';
 @import '@fontsource/noto-sans-tifinagh/tifinagh-400.css';
 
-/* Colours and typeface follow the printed catalog. */
+/*
+ * Design tokens. See docs/design.md.
+ * Each strong colour has one meaning:
+ *   sun  = a question or a task waiting for someone
+ *   teal = go ahead, and work that has been collected
+ *   clay = the microphone is on, or something is wrong
+ *   ink  = text and fixed structure
+ */
 @theme {
   --font-sans: 'IBM Plex Sans Arabic', 'Noto Sans Tifinagh', system-ui, sans-serif;
   --color-ink: #14284b;
   --color-body: #334260;
-  --color-muted: #5b6780;
+  --color-muted: #566179;
   --color-line: #d5dae1;
-  --color-field: #8a94a6;
-  --color-mist: #f3f5f8;
+  --color-field: #7f8a9e;
+  --color-mist: #f1f4f7;
+  --color-sun: #f5bd48;
+  --color-sun-soft: #fdf1d3;
+  --color-amber: #7d5200;
   --color-teal: #0c7565;
   --color-teal-dark: #095a4e;
+  --color-teal-mid: #86c4b9;
   --color-teal-soft: #e2f1ee;
   --color-clay: #ab3a24;
+  --color-clay-dark: #8a2c1a;
   --color-clay-soft: #fbece8;
-  --color-amber: #8a5a00;
-  --color-amber-soft: #fdf3dc;
+  /* One corner radius for controls and surfaces, a smaller one for tick-boxes. */
+  --radius-md: 4px;
+  --radius-sm: 2px;
 }
 
 @layer base {
-  html { color: var(--color-body); background: #fff; font-family: var(--font-sans); line-height: 1.65; -webkit-text-size-adjust: 100%; }
+  html { color: var(--color-body); background: #fff; font-family: var(--font-sans); line-height: 1.65; -webkit-text-size-adjust: 100%; scroll-padding-top: 1.5rem; }
   h1, h2, h3, strong { color: var(--color-ink); }
   h1, h2, h3 { line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  h1 { font-weight: 700; }
   a, button, [role='button'], select, summary, input[type='checkbox'], input[type='radio'] { cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; border-radius: 3px; }
+  button:disabled, :disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; border-radius: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-sun); }
+  .on-sun :focus-visible { outline-color: var(--color-ink); }
   input[type='checkbox'], input[type='radio'] { accent-color: var(--color-teal); }
   textarea { resize: vertical; }
+  ::selection { background: var(--color-sun); color: var(--color-ink); }
 }
 
 @layer utilities {
-  .field { @apply w-full rounded-md border border-field bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-clay aria-invalid:ring-1 aria-invalid:ring-clay; }
+  .wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .field { @apply w-full rounded-md border border-field bg-white px-3 py-2.5 text-base text-ink transition-colors placeholder:text-muted hover:border-ink focus:border-teal aria-invalid:border-clay aria-invalid:ring-1 aria-invalid:ring-clay disabled:bg-mist; }
+  .link { @apply font-medium text-teal-dark underline decoration-teal/40 underline-offset-4 hover:decoration-teal-dark; }
   .nums { font-variant-numeric: tabular-nums; }
 }
 

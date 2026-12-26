@@ -7,6 +7,7 @@ The topics come from `docs/source/tachelhit_ai_data_collection_catalog_ar.pdf`: 
 - **[Deploy it](docs/deployment.md)**: Supabase, Vercel, the first administrator, costs and limits
 - **[Use the exports](docs/exports.md)**: file formats, naming, and how to split data for training
 - **[Test results and known limits](docs/testing.md)**
+- **[Design decisions and system](docs/design.md)**
 
 ## How it works
 

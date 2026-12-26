@@ -50,7 +50,7 @@ test('review speech, correct it, approve it, export it, delete it', async ({ pag
   await page.getByLabel('Search').fill(s.record_code)
   await page.getByLabel('Search').press('Enter')
   await page.getByRole('link', { name: s.record_code }).click()
-  await expect(page.locator('audio')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
   expect(await page.locator('audio').evaluate(async (a: HTMLAudioElement) => { a.muted = true; await a.play(); return a.duration })).toBeCloseTo(1, 1)
   await page.getByRole('button', { name: 'Reject', exact: true }).click()
   await expect(page.getByText(/Write a reason first/)).toBeVisible()
@@ -105,7 +105,7 @@ test('question-answer export, targets and progress', async ({ page }) => {
   await page.getByRole('button', { name: 'Set for 1 topic(s), type B' }).click()
   await expect(page.getByText('Set 1 target(s) to 5000.')).toBeVisible()
   const approved = sql(`select count(*) from question_answers q join submissions s on s.id = q.submission_id where topic_id = '27.04' and status = 'approved'`)
-  await expect(page.getByText(`${approved} of 5000 approved`)).toBeVisible()
+  await expect(page.getByRole('table').getByText(`${approved} of 5000 approved`)).toBeVisible()
 
   await page.getByRole('link', { name: 'Export' }).click()
   await page.getByLabel('Topic').selectOption('27.04')

@@ -1,8 +1,14 @@
-import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
 import { sql } from '../local-stack'
 import { consentAndSend, receipt, record, setLang, unique, wav } from './helpers'
 
 test.beforeEach(async ({ page }) => setLang(page, 'en'))
+const accessible = async (page: Page, step: string) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+  expect(violations.map((v) => `${step} ${v.id}: ${v.nodes.map((n) => n.target).join(' ; ')}`)).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), step).toBeLessThanOrEqual(0)
+}
 const status = (code: string) => sql(`select status from submissions where record_code = '${code}'`)
 
 test('type A: record, replace, transcribe, consent and send', async ({ page }) => {
@@ -21,8 +27,16 @@ test('type A: record, replace, transcribe, consent and send', async ({ page }) =
   expect(await page.locator('audio').evaluate(async (a: HTMLAudioElement) => { a.muted = true; await a.play(); await new Promise((r) => setTimeout(r, 400)); return a.currentTime })).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Record again' }).click()
   await page.waitForTimeout(1500)
+  await accessible(page, 'recording')
   await page.getByRole('button', { name: 'Stop recording' }).click()
   await expect(page.locator('audio')).not.toHaveAttribute('src', first!)
+  // The player's own controls: move to a position, play, pause.
+  const position = page.getByRole('slider', { name: 'Playback position' })
+  await position.fill('1')
+  expect(await page.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime)).toBeCloseTo(1, 0)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  expect(await page.locator('audio').evaluate((a: HTMLAudioElement) => a.paused)).toBe(true)
   await page.getByLabel('Write exactly what you said').fill(`  ${text}\n`)
   await page.getByText('Optional details').click()
   await page.getByLabel('Translation or summary').fill('Hello everyone')
@@ -31,9 +45,11 @@ test('type A: record, replace, transcribe, consent and send', async ({ page }) =
 
   await page.getByRole('button', { name: 'Send contribution' }).click()
   await expect(page.getByText(/Both required consents are needed/)).toBeVisible()
+  await accessible(page, 'review')
   expect(sql(`select count(*) from transcriptions where original_text = '${text}'`)).toBe('0')
   await consentAndSend(page)
   const { record: code, code: secret } = await receipt(page)
+  await accessible(page, 'receipt')
   expect(secret).toMatch(/^[0-9A-F-]{14}$/)
   expect(sql(`select concat_ws('|', s.status, s.topic_id, s.dialect, s.consent_public_release, t.original_text, t.translation_language, a.is_stored, a.mime_type, a.duration_seconds > 1, t.is_verified)
     from submissions s join transcriptions t on t.submission_id = s.id join audio_files a on a.submission_id = s.id where record_code = '${code}'`))

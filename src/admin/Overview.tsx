@@ -4,7 +4,7 @@ import { Button, ButtonLink, Notice } from '../components/ui'
 import { formatTime } from '../lib/audio'
 import { supabase } from '../lib/supabase'
 import type { SubmissionListRow } from '../lib/types'
-import { Any, Loaded, PageTitle, StatusBadge, TYPE_NAMES, megabytes, message, useLoad, when } from './shared'
+import { Any, Empty, Loaded, PageTitle, StatusBadge, TYPE_NAMES, megabytes, message, useLoad, when } from './shared'
 
 type Stats = Record<'total' | 'pending' | 'approved' | 'rejected' | 'needs_correction' | 'withdrawn' | 'audio' | 'audio_bytes' | 'audio_seconds' |
   'question_answers' | 'translations' | 'contributors' | 'categories' | 'topics' | 'unfinished' | 'files_to_delete', number>
@@ -25,25 +25,21 @@ export function Overview() {
         {({ stats: s, recent }) => (
           <div className="grid gap-8">
             {(s.files_to_delete > 0 || s.unfinished > 0) && <Cleanup stats={s} onDone={page.reload} />}
-            <section aria-label="Review status" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 xl:grid-cols-5">
-              {([['Submissions', s.total, ''], ['Pending review', s.pending, '?status=pending'], ['Approved', s.approved, '?status=approved'], ['Needs correction', s.needs_correction, '?status=needs_correction'], ['Rejected', s.rejected, '?status=rejected']] as const).map(([label, n, q]) => (
-                <Link key={label} to={`/admin/submissions${q}`} className="bg-white p-4 hover:bg-mist"><span className="block text-sm text-muted">{label}</span><span className="nums text-3xl font-semibold text-ink" data-stat={label}>{n}</span></Link>
-              ))}
-            </section>
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ReviewStatus s={s} />
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
               {([
                 ['Audio recordings', s.audio], ['Recorded time', formatTime(Number(s.audio_seconds))], ['Audio storage used', megabytes(Number(s.audio_bytes))],
                 ['Question-answer pairs', s.question_answers], ['Translation pairs', s.translations], ['Contributors (devices)', s.contributors],
                 ['Withdrawn', s.withdrawn], ['Catalog', `${s.categories} categories, ${s.topics} topics`],
-              ] as const).map(([label, v]) => <div key={label} className="border-t border-line pt-2"><dt className="text-sm text-muted">{label}</dt><dd className="nums font-medium text-ink">{v}</dd></div>)}
+              ] as const).map(([label, v]) => <div key={label} className="border-t border-line pt-2"><dt className="text-sm text-muted">{label}</dt><dd className="nums text-lg font-semibold text-ink">{v}</dd></div>)}
             </dl>
             <section>
-              <div className="mb-2 flex items-center justify-between"><h2 className="text-lg">Recent contributions</h2>{s.pending > 0 && <ButtonLink to="/admin/submissions?status=pending&sort=submitted_at&dir=asc">Review pending</ButtonLink>}</div>
-              {!recent.length ? <p className="rounded-lg bg-mist p-6">No contributions yet. Share the website link to start collecting.</p> : (
-                <ul className="border-t border-ink">
+              <div className="mb-2 flex items-center justify-between"><h2 className="text-xl">Recent contributions</h2><Link to="/admin/submissions" className="link inline-flex min-h-11 items-center">All submissions</Link></div>
+              {!recent.length ? <Empty>No contributions yet. Share the website link to start collecting.</Empty> : (
+                <ul className="border-t-2 border-ink">
                   {recent.map((r) => (
                     <li key={r.id} className="border-b border-line">
-                      <Link to={`/admin/submissions/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 hover:bg-mist">
+                      <Link to={`/admin/submissions/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 transition-colors hover:bg-sun-soft">
                         <span className="nums font-medium text-ink">{r.record_code}</span><span>{TYPE_NAMES[r.task_type]}</span>
                         <span className="min-w-0 flex-1">{r.topic_id} <Any>{r.topic_title}</Any></span><StatusBadge status={r.status} /><span className="text-sm text-muted">{when(r.submitted_at)}</span>
                       </Link>
@@ -56,6 +52,31 @@ export function Overview() {
         )}
       </Loaded>
     </>
+  )
+}
+
+/** The review queue comes first. The bar shows how all submissions divide. */
+function ReviewStatus({ s }: { s: Stats }) {
+  const parts = [
+    ['Approved', s.approved, 'approved', 'bg-teal'], ['Pending review', s.pending, 'pending', 'bg-sun'],
+    ['Needs correction', s.needs_correction, 'needs_correction', 'bg-field'], ['Rejected', s.rejected, 'rejected', 'bg-clay'],
+  ] as const
+  return (
+    <section aria-label="Review status" className="grid gap-px overflow-hidden rounded-md border border-line bg-line lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className={`on-sun grid content-between gap-5 p-5 text-ink sm:p-6 ${s.pending ? 'bg-sun' : 'bg-teal-soft'}`}>
+        <p><span className="nums block text-6xl leading-none font-bold">{s.pending}</span><span className="mt-2 block text-lg font-medium">{s.pending ? 'waiting for your review' : 'Nothing is waiting for review'}</span></p>
+        {s.pending > 0 && <ButtonLink look="ink" className="justify-self-start px-6" to="/admin/submissions?status=pending&sort=submitted_at&dir=asc">Review pending</ButtonLink>}
+      </div>
+      <div className="bg-white p-5 sm:p-6">
+        <p className="flex items-baseline justify-between gap-4"><span className="font-semibold text-ink">Submissions</span><Link to="/admin/submissions" className="nums text-2xl font-bold text-ink hover:underline" data-stat="Submissions">{s.total}</Link></p>
+        <div aria-hidden className="mt-3 flex h-5 gap-0.5 bg-mist">{parts.filter(([, n]) => n > 0).map(([label, n, , color]) => <span key={label} className={`min-w-1 ${color}`} style={{ flexGrow: n }} />)}</div>
+        <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
+          {parts.map(([label, n, status, color]) => (
+            <li key={label} className="border-b border-line"><Link to={`/admin/submissions?status=${status}`} className="flex min-h-11 items-center gap-2.5 text-ink hover:underline"><span aria-hidden className={`size-3 ${color}`} />{label}<span className="nums ms-auto text-lg font-semibold" data-stat={label}>{n}</span></Link></li>
+          ))}
+        </ul>
+      </div>
+    </section>
   )
 }
 

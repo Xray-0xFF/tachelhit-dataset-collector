@@ -1,9 +1,9 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Recorder } from '../components/Recorder'
 import { ReviewStep } from '../components/ReviewStep'
-import { TopicHeader } from '../components/TopicHeader'
+import { QuestionLayout, Steps, TopicSheet } from '../components/QuestionLayout'
 import { Button, ButtonLink, Choice, Field, Input, Loading, Notice, Select, TextArea } from '../components/ui'
 import type { Clip } from '../lib/audio'
 import { categoryName, supports, useCatalog, useCatalogState } from '../lib/catalog'
@@ -26,9 +26,9 @@ export function ContributePage() {
   const topic = topicById.get(topicId)
   if (type !== 'T' && (!topic || !CATALOG_TYPES.includes(type))) return <NotFound />
   if (type !== 'T' && !supports(topic!, type)) {
-    return <Notice tone="warning" action={<ButtonLink look="secondary" to={`/catalog/${topicId}`}>{t('change_topic')}</ButtonLink>}>{t('type_unavailable')}</Notice>
+    return <div className="wrap py-10"><Notice tone="warning" action={<ButtonLink look="secondary" to={`/catalog/${topicId}`}>{t('change_topic')}</ButtonLink>}>{t('type_unavailable')}</Notice></div>
   }
-  if (!settings.submissions_open) return <Notice tone="warning">{t('closed')}</Notice>
+  if (!settings.submissions_open) return <div className="wrap py-10"><Notice tone="warning">{t('closed')}</Notice></div>
   // A new key starts a clean form for each contribution.
   return <ContributeForm key={`${type}-${type === 'T' ? '' : topicId}-${round}`} type={type} topicId={topic?.topic_id ?? null} onAgain={() => setRound(round + 1)} />
 }
@@ -109,11 +109,27 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
     window.scrollTo(0, 0)
   }
 
+  // Only one level-1 heading per stage: later stages have their own.
+  const heading = stage === 'edit' ? 'h1' as const : 'p' as const
+  const TranslateTitle = heading
+  const task = (
+    <div className={`${type === 'T' ? 'mt-2' : 'mt-4 border-t-2 border-ink pt-2'} ${stage === 'edit' ? '' : 'max-lg:hidden'}`}>
+      {type !== 'T' && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <strong className="text-lg">{t(`type_${type}`)}</strong>
+          {stage === 'edit' && <Link to={`/catalog/${topicId}`} className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t('change_type')}</Link>}
+        </div>
+      )}
+      <p>{t(`desc_${type}`)}</p>
+    </div>
+  )
+  const sheet = type === 'T' ? <><TranslateTitle className="text-[1.7rem] leading-snug font-bold sm:text-3xl">{t('translate_title')}</TranslateTitle>{task}</> : <TopicSheet topic={topicById.get(topicId!)!} heading={heading} brief={stage !== 'edit'}>{task}</TopicSheet>
+
   if (stage === 'done' && receipt) {
-    return <Done receipt={receipt} onSame={onAgain} type={type} nextTopic={pickTopic(topics, new Set([...progress.values()].filter((p) => p.received).map((p) => p.topic_id)), topicId ?? undefined).topic_id} />
+    return <QuestionLayout sheet={sheet}><Steps current={3} /><Done receipt={receipt} onSame={onAgain} type={type} nextTopic={pickTopic(topics, new Set([...progress.values()].filter((p) => p.received).map((p) => p.topic_id)), topicId ?? undefined).topic_id} /></QuestionLayout>
   }
   if (stage === 'review') {
-    return <ReviewStep draft={draft} topic={topic} onBack={() => setStage('edit')} onDone={(r) => { setReceipt(r); setStage('done'); reload(); window.scrollTo(0, 0) }} />
+    return <QuestionLayout sheet={sheet}><Steps current={2} /><ReviewStep draft={draft} topic={topic} onBack={() => setStage('edit')} onDone={(r) => { setReceipt(r); setStage('done'); reload(); window.scrollTo(0, 0) }} /></QuestionLayout>
   }
 
   const shiProps = { dir: languageDir('shi', script), lang: languageTag('shi', script) }
@@ -121,8 +137,8 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
     <Choice legend={t('script')} name="script" value={script} onChange={setScript} options={settings.enabled_scripts.map((s) => ({ value: s, label: t(`script_${s}`) }))} />
   )
   const optional = (
-    <details className="rounded-lg border border-line">
-      <summary className="min-h-11 px-4 py-2.5 font-medium text-ink">{t('optional_details')}</summary>
+    <details className="group rounded-md border border-line open:border-field">
+      <summary className="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 font-semibold text-ink [&::-webkit-details-marker]:hidden">{t('optional_details')}<ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180" /></summary>
       <div className="grid gap-5 border-t border-line p-4">
         {type === 'A' && (
           <>
@@ -138,14 +154,9 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
   )
 
   return (
-    <div className="mx-auto max-w-2xl">
-      {type === 'T' ? <h1 className="mb-2 text-2xl sm:text-3xl">{t('translate_title')}</h1> : <TopicHeader topic={topic!} short />}
-      <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-4">
-        <p><strong className="font-medium">{type !== 'T' && `${t(`type_${type}`)}: `}</strong>{t(`desc_${type}`)}</p>
-        {type !== 'T' && <Link to={`/catalog/${topicId}`} className="inline-flex min-h-11 items-center text-sm text-teal-dark underline underline-offset-4">{t('change_type')}</Link>}
-      </div>
-
-      <form ref={formRef} noValidate className="grid gap-8" onSubmit={(e) => { e.preventDefault(); toReview() }}>
+    <QuestionLayout sheet={sheet}>
+      <Steps current={1} />
+      <form ref={formRef} noValidate className="grid gap-10" onSubmit={(e) => { e.preventDefault(); toReview() }}>
         {type === 'A' && (
           <>
             <Step n={1} title={t('record_title')} error={err('audio')}><Recorder label={t('record_title')} clip={clip} onChange={setClip} maxSeconds={settings.max_recording_seconds} /></Step>
@@ -174,7 +185,7 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
                 )}
                 {passage ? (
                   <div>
-                    <p dir={languageDir('shi', passage.script)} lang={languageTag('shi', passage.script)} className="rounded-lg bg-mist p-5 text-xl leading-loose whitespace-pre-wrap text-ink">{passage.text}</p>
+                    <p dir={languageDir('shi', passage.script)} lang={languageTag('shi', passage.script)} className="border-s-4 border-sun bg-sun-soft p-5 text-2xl leading-loose whitespace-pre-wrap text-ink">{passage.text}</p>
                     <p className="mt-2 text-sm text-muted">{t('reading_added')}</p>
                   </div>
                 ) : (
@@ -200,7 +211,7 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
                   <Field label={t('question')} error={err(`q${i}`)}><TextArea rows={2} maxLength={5000} dir={languageDir(q.question_language, script)} lang={languageTag(q.question_language, script)} value={q.question_text} onChange={(e) => set({ question_text: e.target.value })} /></Field>
                   <Field label={t('answer')} error={err(`a${i}`)}><TextArea {...shiProps} maxLength={10000} value={q.answer_text} onChange={(e) => set({ answer_text: e.target.value })} /></Field>
                   <div>
-                    <p className="mb-2 font-medium text-ink">{t('answer_audio')} <span className="text-sm font-normal text-muted">({t('optional')})</span></p>
+                    <p className="mb-2 font-semibold text-ink">{t('answer_audio')} <span className="text-sm font-normal text-muted">({t('optional')})</span></p>
                     <Recorder compact label={`${t('answer_audio')} ${i + 1}`} clip={q.clip} onChange={(c) => set({ clip: c })} maxSeconds={settings.max_recording_seconds} />
                   </div>
                   <Field label={t('alternative')} tag={t('optional')} error={err(`alt${i}`)}><TextArea {...shiProps} rows={2} maxLength={10000} value={q.alternative_answer} onChange={(e) => set({ alternative_answer: e.target.value })} /></Field>
@@ -250,12 +261,12 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
             {optional}
             <div>
               {Object.keys(errors).length > 0 && <div className="mb-4"><Notice tone="error">{t('fix_errors')}</Notice></div>}
-              <Button type="submit" className="min-h-13 w-full px-8 sm:w-auto">{t('continue')}</Button>
+              <Button type="submit" className="min-h-14 w-full px-8 text-lg sm:w-auto">{t('continue')}</Button>
             </div>
           </>
         )}
       </form>
-    </div>
+    </QuestionLayout>
   )
 }
 
@@ -267,7 +278,7 @@ function topicLanguage(topicId: string | null): LanguageCode | null {
 function Step({ n, title, error, children }: { n: number; title: string; error?: string | null; children: React.ReactNode }) {
   return (
     <section data-invalid={error ? '' : undefined}>
-      <h2 className="mb-3 flex items-baseline gap-2.5 text-lg"><span className="nums text-teal">{n}</span>{title}</h2>
+      <h2 className="mb-3 flex items-center gap-3 text-xl"><span className="nums grid size-8 shrink-0 place-items-center rounded-sm border-[1.5px] border-ink text-base leading-none">{n}</span>{title}</h2>
       {children}
       {error && <p role="alert" className="mt-2 font-medium text-clay">{error}</p>}
     </section>
@@ -277,10 +288,10 @@ function Step({ n, title, error, children }: { n: number; title: string; error?:
 function Group({ title, onRemove, children }: { title: string; onRemove?: () => void; children: React.ReactNode }) {
   const { t } = useI18n()
   return (
-    <fieldset className="border-t border-ink pt-3">
+    <fieldset className="border-t-2 border-ink pt-3">
       <legend className="sr-only">{title}</legend>
       <div className="mb-3 flex min-h-11 items-center justify-between">
-        <h2 aria-hidden className="text-lg">{title}</h2>
+        <h2 aria-hidden className="text-xl">{title}</h2>
         {onRemove && <Button look="quiet" onClick={onRemove} aria-label={`${t('remove')}: ${title}`}><Trash2 aria-hidden className="size-4" />{t('remove')}</Button>}
       </div>
       <div className="grid gap-5">{children}</div>
@@ -303,20 +314,20 @@ function Done({ receipt, type, nextTopic, onSame }: { receipt: Receipt; type: Ta
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl outline-none sm:text-3xl">{t('done_title')}</h1>
-      <p className="mt-2">{t('done_text')}</p>
-      <div className="mt-6 rounded-lg bg-teal-soft p-5">
-        <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-2">
-          <dt>{t('record_number')}</dt><dd dir="ltr" className="nums text-lg font-semibold text-ink rtl:text-right" data-testid="record-code">{receipt.record_code}</dd>
-          <dt>{t('withdrawal_code')}</dt><dd dir="ltr" className="nums text-lg font-semibold text-ink rtl:text-right" data-testid="withdrawal-code">{receipt.withdrawal_code}</dd>
+    <div>
+      <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none">{t('done_title')}</h1>
+      <p className="mt-2 text-lg">{t('done_text')}</p>
+      <div className="on-dark mt-6 rounded-md bg-ink p-5 text-white sm:p-7">
+        <dl className="grid gap-5 sm:grid-cols-2">
+          <div><dt className="text-white/80">{t('record_number')}</dt><dd dir="ltr" className="nums text-2xl font-bold rtl:text-right" data-testid="record-code">{receipt.record_code}</dd></div>
+          <div><dt className="text-white/80">{t('withdrawal_code')}</dt><dd dir="ltr" className="nums text-2xl font-bold text-sun rtl:text-right" data-testid="withdrawal-code">{receipt.withdrawal_code}</dd></div>
         </dl>
-        <p className="mt-3 text-sm">{t('keep_code')}</p>
-        <Button look="secondary" className="mt-3" onClick={() => void navigator.clipboard?.writeText(`${receipt.record_code} ${receipt.withdrawal_code}`).then(() => setCopied(true), () => {})}>{t(copied ? 'copied' : 'copy')}</Button>
+        <p className="mt-5 border-t border-white/25 pt-4">{t('keep_code')}</p>
+        <Button look="secondary" className="mt-4 border-white!" onClick={() => void navigator.clipboard?.writeText(`${receipt.record_code} ${receipt.withdrawal_code}`).then(() => setCopied(true), () => {})}><Copy aria-hidden className="size-4" /><span aria-live="polite">{t(copied ? 'copied' : 'copy')}</span></Button>
       </div>
       <div className="mt-7 flex flex-wrap gap-3">
-        <Button onClick={() => { onSame(); window.scrollTo(0, 0) }}>{t(type === 'T' ? 'add_pair' : 'same_topic')}</Button>
-        <ButtonLink look="secondary" to={`/catalog/${nextTopic}`}>{t('next_topic')}</ButtonLink>
+        <Button className="min-h-13" onClick={() => { onSame(); window.scrollTo(0, 0) }}>{t(type === 'T' ? 'add_pair' : 'same_topic')}</Button>
+        <ButtonLink look="secondary" className="min-h-13" to={`/catalog/${nextTopic}`}>{t('next_topic')}</ButtonLink>
       </div>
     </div>
   )

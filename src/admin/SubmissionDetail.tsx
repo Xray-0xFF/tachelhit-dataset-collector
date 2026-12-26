@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button, Field, Notice, TextArea } from '../components/ui'
+import { Player } from '../components/Player'
 import { formatTime, sniffBlob } from '../lib/audio'
 import { useCatalog, useCatalogState } from '../lib/catalog'
 import { supabase } from '../lib/supabase'
@@ -77,23 +78,23 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
     return (
       <div>
         <Field label={label}><TextArea dir={ltr ? 'ltr' : 'auto'} disabled={closed} rows={Math.min(10, Math.max(2, Math.ceil(value.length / 70)))} value={value} onChange={(e) => setEdits({ ...edits, [`${row.id}:${field}`]: e.target.value })} /></Field>
-        {value.trim() !== original && <div className="mt-1.5 rounded-md bg-mist px-3 py-2 text-sm"><span className="text-muted">Original, kept unchanged: </span><Any className="whitespace-pre-wrap text-ink">{original}</Any></div>}
+        {value.trim() !== original && <div className="mt-1.5 border-s-4 border-line bg-mist px-3 py-2 text-sm"><span className="text-muted">Original, kept unchanged: </span><Any className="whitespace-pre-wrap text-ink">{original}</Any></div>}
       </div>
     )
   }
   const checker = (row: { id: string; check_state: CheckState }, label: string) => <Check id={row.id} label={label} value={check(row)} disabled={closed} onChange={(v) => setChecks({ ...checks, [row.id]: v })} />
-  const audio = (a: AudioRow | undefined) => a && <div className="grid gap-3 rounded-lg border border-line p-4"><Player audio={a} />{checker(a, 'Recording quality')}</div>
+  const audio = (a: AudioRow | undefined) => a && <div className="grid gap-3 rounded-md border border-line p-4 sm:p-5"><Recording audio={a} code={d.record_code} />{checker(a, 'Recording quality')}</div>
 
   return (
     <>
       <PageTitle aside={<Button look="secondary" onClick={() => void nextPending()}>Next pending</Button>}>
         <span className="nums">{d.record_code}</span> <span className="ms-2 align-middle text-base font-normal"><StatusBadge status={d.status} /></span>
       </PageTitle>
-      <div className="grid gap-8 xl:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
         <div className="grid min-w-0 content-start gap-6">
-          <div>
-            <p className="font-medium text-ink">{TYPE_NAMES[d.task_type]}</p>
-            {topic ? <p className="text-lg"><span className="nums font-medium text-teal">{topic.topic_id}</span> <Any className="font-medium text-ink">{topic.title_ar}</Any> <span className="text-base text-muted">({category?.name_en})</span></p> : <p>{d.topic_id ?? 'No catalog topic'}</p>}
+          <div className="on-sun bg-sun p-4 text-ink sm:p-5">
+            <p className="font-medium">{TYPE_NAMES[d.task_type]}</p>
+            {topic ? <p className="text-xl"><span className="nums font-bold">{topic.topic_id}</span> <Any className="font-bold">{topic.title_ar}</Any> <span className="text-base">({category?.name_en})</span></p> : <p>{d.topic_id ?? 'No catalog topic'}</p>}
             {topic?.opening_question_ar && <p><Any>{topic.opening_question_ar}</Any></p>}
           </div>
           {d.possible_duplicate_of && <Notice tone="warning">Another contributor sent the same text. <Link className="underline" to={`/admin/submissions/${d.possible_duplicate_of}`}>Compare</Link>. This can be a legitimate shared answer.</Notice>}
@@ -108,7 +109,7 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             </section>
           ))}
           {d.question_answers.map((q) => (
-            <section key={q.id} className="grid gap-4 border-t border-ink pt-4">
+            <section key={q.id} className="grid gap-4 border-t-2 border-ink pt-4">
               <h2 className="text-lg">Pair {q.position}</h2>
               {editor(q, 'question', `Question (${LANGUAGE_NAMES[q.question_language]})`, q.question_text, q.reviewed_question_text)}
               {editor(q, 'answer', 'Answer (Tachelhit)', q.answer_text, q.reviewed_answer_text, q.answer_script !== 'arabic')}
@@ -119,7 +120,7 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             </section>
           ))}
           {d.translation_pairs.map((p) => (
-            <section key={p.id} className="grid gap-4 border-t border-ink pt-4">
+            <section key={p.id} className="grid gap-4 border-t-2 border-ink pt-4">
               <h2 className="text-lg">Pair {p.position}</h2>
               {editor(p, 'source', `Source (${LANGUAGE_NAMES[p.source_language]})`, p.source_text, p.reviewed_source_text)}
               {editor(p, 'target', `Translation (${LANGUAGE_NAMES[p.target_language]})`, p.target_text, p.reviewed_target_text)}
@@ -131,8 +132,8 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
 
         <div className="grid content-start gap-6">
           {!closed && (
-            <section className="grid gap-3 rounded-lg bg-mist p-4">
-              <h2 className="text-lg">Decision</h2>
+            <section className="grid gap-3 rounded-md border-t-4 border-ink bg-mist p-4 sm:p-5">
+              <h2 className="text-xl">Decision</h2>
               <Field label="Internal note" help="Required to reject or ask for a correction. Contributors do not see it."><TextArea dir="auto" maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               {unchecked > 0 && <p className="text-sm">{unchecked} of {items.length} checks are not marked verified. You can still approve; exports will show them as unverified.</p>}
               {error && <Notice tone="error">{error}</Notice>}
@@ -185,29 +186,29 @@ function Reviewer({ id }: { id: string | null }) {
 
 function Check({ id, label, value, onChange, disabled }: { id: string; label: string; value: CheckState; onChange: (v: CheckState) => void; disabled: boolean }) {
   return (
-    <fieldset disabled={disabled} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <legend className="float-start me-1 text-[0.95rem] font-medium text-ink">{label}:</legend>
+    <fieldset disabled={disabled} className="flex flex-wrap items-center gap-1.5">
+      <legend className="float-start me-3 text-[0.95rem] font-semibold text-ink">{label}:</legend>
       {([['unchecked', 'Not checked'], ['verified', 'Verified'], ['issue', 'Problem']] as const).map(([v, text]) => (
-        <label key={v} className="flex min-h-9 items-center gap-1.5"><input type="radio" name={id} checked={value === v} onChange={() => onChange(v)} className="size-4" />{text}</label>
+        <label key={v} className={`flex min-h-10 items-center gap-2 rounded-md border border-line px-3 text-ink hover:border-ink ${{ unchecked: 'has-checked:border-ink has-checked:bg-mist', verified: 'has-checked:border-teal has-checked:bg-teal-soft', issue: 'has-checked:border-clay has-checked:bg-clay-soft' }[v]}`}><input type="radio" name={id} checked={value === v} onChange={() => onChange(v)} className="size-4" />{text}</label>
       ))}
     </fieldset>
   )
 }
 
 /** Downloads the private file with the administrator's own session. */
-function Player({ audio }: { audio: AudioRow }) {
+function Recording({ audio, code }: { audio: AudioRow; code: string }) {
   const file = useLoad(async () => {
     const { data, error } = await supabase.storage.from('recordings').download(audio.storage_path)
     if (error) throw new Error('The recording could not be opened.')
-    return { url: URL.createObjectURL(data), real: await sniffBlob(data) }
+    return { blob: data, url: URL.createObjectURL(data), real: await sniffBlob(data) }
   }, [audio.storage_path])
   const url = file.data?.url
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
   return (
     <Loaded from={file}>
-      {({ url, real }) => (
+      {({ blob, url, real }) => (
         <>
-          <audio controls src={url} className="w-full" />
+          <Player admin blob={blob} url={url} seconds={audio.duration_seconds} downloadName={audio.original_filename ?? `${code}.${audio.storage_path.split('.').pop()}`} />
           <p className="mt-1.5 text-sm text-muted">{audio.duration_seconds ? `${formatTime(audio.duration_seconds)} · ` : ''}{megabytes(audio.file_size_bytes)} · {audio.mime_type}{audio.original_filename && <> · uploaded file</>}</p>
           {real !== audio.mime_type && <div className="mt-2"><Notice tone="error">The file’s content is not {audio.mime_type}. Do not approve it without checking.</Notice></div>}
         </>
@@ -223,7 +224,7 @@ function DeleteBox({ id, code }: { id: string; code: string }) {
   const [error, setError] = useState<string | null>(null)
   if (!confirming) return <Button look="quiet" className="justify-self-start px-0! text-clay!" onClick={() => setConfirming(true)}>Delete this submission</Button>
   return (
-    <div className="grid gap-3 rounded-lg bg-clay-soft p-4">
+    <div className="grid gap-3 border-s-4 border-clay bg-clay-soft p-4">
       <p className="text-clay">Delete {code} with its text, audio, consent record and history? This cannot be undone.</p>
       {error && <p role="alert" className="font-medium text-clay">{error}</p>}
       <div className="flex gap-2">

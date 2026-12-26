@@ -17,7 +17,12 @@ test('catalog: search by ID, title and category, and filter', async ({ page }) =
   await page.getByLabel('Find a topic').fill('cooking')
   await expect(page.getByRole('status')).toHaveText('14 topics')
   await page.getByLabel('Find a topic').fill('')
-  await page.getByLabel('Category').selectOption('13')
+  // Categories are a list on wide screens and part of the filter panel on phones.
+  const filters = page.getByRole('button', { name: 'Filters' })
+  if (await filters.isVisible()) {
+    await filters.click()
+    await page.getByRole('combobox', { name: 'Category' }).selectOption('13')
+  } else await page.getByRole('button', { name: 'Communication and everyday dialogues' }).click()
   await expect(page.getByRole('status')).toHaveText('15 topics')
   await page.getByText('Reading aloud', { exact: true }).click()
   await expect(page).toHaveURL(/type=C/)

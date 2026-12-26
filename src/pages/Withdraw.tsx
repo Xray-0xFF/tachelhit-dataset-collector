@@ -33,34 +33,38 @@ export function Withdraw() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 className="text-2xl sm:text-3xl">{t('withdraw_title')}</h1>
-      <p className="mt-3 mb-6">{t('withdraw_text')}</p>
-      <div aria-live="polite" className="mb-5">{result && <Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice>}</div>
+    <div className="wrap grid gap-x-16 gap-y-8 py-8 sm:py-10 lg:grid-cols-[23rem_minmax(0,1fr)]">
+      <div>
+        <h1 className="text-3xl">{t('withdraw_title')}</h1>
+        <p className="mt-3">{t('withdraw_text')}</p>
+        {contact && <p className="mt-5 border-t border-line pt-4 text-sm">{t('lost_code')} <bdi className="font-medium text-ink">{contact}</bdi></p>}
+      </div>
+      <div className="max-w-xl">
+      <div aria-live="polite" className={result ? 'mb-5' : ''}>{result && <Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice>}</div>
       <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); setResult(null); setConfirming(true) }}>
         <Field label={t('record_number')}><Input required dir="ltr" placeholder="TCH-000123" autoComplete="off" value={record} onChange={(e) => { setRecord(e.target.value); setConfirming(false) }} /></Field>
         <Field label={t('withdrawal_code')}><Input required dir="ltr" placeholder="XXXX-XXXX-XXXX" autoComplete="off" value={code} onChange={(e) => { setCode(e.target.value); setConfirming(false) }} /></Field>
         {confirming ? (
-          <div className="rounded-md bg-clay-soft p-4">
+          <div className="border-s-4 border-clay bg-clay-soft p-4">
             <p className="mb-3 font-medium text-clay">{t('withdraw_sure')}</p>
             <div className="flex flex-wrap gap-2"><Button look="danger" busy={busy} onClick={() => void withdraw()}>{t('withdraw_button')}</Button><Button look="secondary" disabled={busy} onClick={() => setConfirming(false)}>{t('cancel')}</Button></div>
           </div>
-        ) : <Button type="submit" className="justify-self-start">{t('withdraw_title')}</Button>}
+        ) : <Button type="submit" className="min-h-13 justify-self-start px-6">{t('withdraw_title')}</Button>}
       </form>
       {receipts.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-2 text-lg">{t('on_device')}</h2>
-          <ul className="border-t border-ink">
+          <h2 className="mb-2 text-xl">{t('on_device')}</h2>
+          <ul className="border-t-2 border-ink">
             {receipts.map((r) => (
               <li key={r.record_code} className="flex items-center justify-between gap-3 border-b border-line py-2">
-                <span className="nums" dir="ltr">{r.record_code}</span>
+                <span className="nums font-medium text-ink" dir="ltr">{r.record_code}</span>
                 <Button look="quiet" aria-label={`${t('nav_withdraw')} ${r.record_code}`} onClick={() => { setRecord(r.record_code); setCode(r.withdrawal_code); setResult(null); setConfirming(true); window.scrollTo(0, 0) }}>{t('nav_withdraw')}</Button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {contact && <p className="mt-8 text-sm">{t('lost_code')} <bdi className="font-medium text-ink">{contact}</bdi></p>}
+      </div>
     </div>
   )
 }
