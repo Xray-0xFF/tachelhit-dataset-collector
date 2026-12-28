@@ -110,6 +110,38 @@ describe('sending contributions', () => {
     expect(sql(`select string_agg(q.question_language || ':' || (a.id is not null), ',' order by position) from question_answers q left join audio_files a on a.question_answer_id = q.id where q.submission_id = '${data.submission_id}'`)).toBe('fr:false,en:true')
   })
 
+  it('stores several recordings, each linked to its own text', async () => {
+    const row = async () => (await anon().rpc('get_topic_progress')).data.find((r: any) => r.topic_id === '06.03' && r.task_type === 'A')?.received ?? 0
+    const before = await row()
+    const texts = [text(), text(), text()]
+    const p = speech({
+      topic_id: '06.03', transcription: undefined, transcriptions: [{ text: texts[0] }, { text: texts[1], translation_text: 'Bonjour', translation_language: 'fr' }, { text: texts[2] }],
+      // Sent out of order on purpose: the position decides, not the order.
+      audio: [3, 1, 2].map((n) => ({ mime_type: 'audio/webm', size_bytes: 4000 + n, item_position: n })),
+    })
+    const { data, error } = await begin(p)
+    expect(error).toBeNull()
+    expect(data.uploads).toHaveLength(3)
+    const finish = () => anon().rpc('finalize_submission', { p_submission_id: data.submission_id, p_contributor_key: p.contributor_key })
+    // The upload list follows the order of the texts.
+    for (const n of [1, 2]) expect((await upload(data.uploads[n - 1].path, bytes(4000 + n))).error).toBeNull()
+    expect((await finish()).error?.message).toBe('audio_missing')
+    expect((await upload(data.uploads[2].path, bytes(4003))).error).toBeNull()
+    expect((await finish()).data).toMatchObject({ complete: true })
+    expect(sql(`select string_agg(concat_ws(':', t.position, t.original_text, a.file_size_bytes, t.translation_language), ',' order by t.position) from transcriptions t join audio_files a on a.id = t.audio_file_id where t.submission_id = '${data.submission_id}'`))
+      .toBe(`1:${texts[0]}:4001,2:${texts[1]}:4002:fr,3:${texts[2]}:4003`)
+    expect(await row()).toBe(before + 3)
+  })
+
+  it.each([
+    ['fewer recordings than texts', [1], 2, 'audio_required'], ['more recordings than texts', [1, 2], 1, 'audio_required'],
+    ['two recordings for one text', [1, 1], 2, 'invalid_request'], ['a recording for a text that does not exist', [1, 3], 2, 'invalid_request'],
+    ['more than 20', Array.from({ length: 21 }, (_, i) => i + 1), 21, 'text_required'], ['none', [], 0, 'text_required'],
+  ])('refuses several recordings with %s', async (_name, positions, texts, code) => {
+    const r = await begin(speech({ transcriptions: Array.from({ length: texts }, () => ({ text: text() })), audio: positions.map((n) => ({ mime_type: 'audio/webm', size_bytes: 4000, item_position: n })) }))
+    expect(r.error?.message).toBe(code)
+  })
+
   it('stores reading text with its recording', async () => {
     const done = await completeSpeech({ task_type: 'C' })
     expect(sql(`select kind || '|' || original_text || '|' || (audio_file_id is not null) from transcriptions where submission_id = '${done.submission_id}'`))

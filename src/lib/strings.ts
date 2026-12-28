@@ -108,6 +108,9 @@ export const strings = {
 
   transcription: ['اكتب ما قلته بالضبط', 'Écrivez exactement ce que vous avez dit', 'Write exactly what you said'],
   transcription_help: ['بما في ذلك التكرار والتردد والكلمات الدخيلة. لا تصحح كلامك. إذا كان مقطع غير مسموع فاكتب [غير واضح].', 'Avec les répétitions, les hésitations et les mots empruntés. Ne corrigez pas. Pour un passage inaudible, écrivez [غير واضح].', 'Include repetitions, hesitations and borrowed words. Do not correct yourself. For an unclear passage write [غير واضح].'],
+  recording_n: ['التسجيل {n}', 'Enregistrement {n}', 'Recording {n}'],
+  add_recording: ['أضف تسجيلا آخر', 'Ajouter un autre enregistrement', 'Add another recording'],
+  add_recording_help: ['لكل تسجيل نصه، وترسلها كلها مرة واحدة.', 'Chaque enregistrement a son texte. Tout est envoyé en une fois.', 'Each recording has its own text. You send them all at once.'],
   script: ['نظام الكتابة', 'Écriture', 'Writing system'],
   script_arabic: ['الحرف العربي', 'Alphabet arabe', 'Arabic script'],
   script_tifinagh: ['تيفيناغ', 'Tifinagh', 'Tifinagh'],

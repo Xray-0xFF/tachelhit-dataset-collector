@@ -24,10 +24,12 @@ function closing(r: ExportRecord) {
     consent_version: r.consent_version, submitted_at: r.submitted_at, reviewed_at: r.last_reviewed_at,
   }
 }
+const transcriptionOf = (r: ExportRecord, a: AudioRow) => r.transcriptions.find((t) => t.audio_file_id === a.id)
 /** Audio file name in the catalog's format: TCH-000123_0402_NS_P0042.webm */
 export function audioName(r: ExportRecord, a: AudioRow): string {
   const qa = r.question_answers.find((q) => q.id === a.question_answer_id)
-  const code = qa ? itemId(r, qa.position, r.question_answers.length) : r.record_code
+  const text = transcriptionOf(r, a)
+  const code = qa ? itemId(r, qa.position, r.question_answers.length) : text ? itemId(r, text.position, r.transcriptions.length) : r.record_code
   return `${code}_${(r.topic_id ?? '0000').replace('.', '')}_${DATA_TYPE[r.task_type]}_${r.contributor_code}.${EXTENSION[a.mime_type] ?? 'bin'}`
 }
 const audioPath = (r: ExportRecord, a: AudioRow | undefined) => (a ? `audio/${audioName(r, a)}` : null)
@@ -42,9 +44,9 @@ export function textRows(records: ExportRecord[]): Row[] {
     const row = (position: number, count: number, fields: Partial<Record<keyof typeof empty, Value>>): Row =>
       ({ sample_id: itemId(r, position, count), ...common(r), ...empty, ...fields, notes: r.notes, ...closing(r) })
     return [
-      ...r.transcriptions.map((t: TranscriptionRow) => {
-        const audio = r.audio_files[0]
-        return row(1, 1, {
+      ...[...r.transcriptions].sort((a, b) => a.position - b.position).map((t: TranscriptionRow) => {
+        const audio = r.audio_files.find((a) => a.id === t.audio_file_id)
+        return row(t.position, r.transcriptions.length, {
           text: final(t.reviewed_text, t.original_text), text_original: t.original_text, text_was_corrected: t.reviewed_text !== null, script: t.script,
           translation: final(t.reviewed_translation_text, t.translation_text), translation_language: t.translation_language,
           audio_path: audioPath(r, audio), text_verified: t.is_verified, audio_verified: audio?.is_verified ?? null,
@@ -91,7 +93,7 @@ export function translationRows(records: ExportRecord[]): Row[] {
 export function audioRows(records: ExportRecord[]): Row[] {
   return records.flatMap((r) => r.audio_files.map((a) => {
     const q = r.question_answers.find((x) => x.id === a.question_answer_id)
-    const t = q ? null : r.transcriptions[0]
+    const t = q ? null : transcriptionOf(r, a)
     return {
       sample_id: audioName(r, a).split('_')[0]!, topic_id: r.topic_id, task_type: r.task_type, audio_path: audioPath(r, a),
       text: q ? final(q.reviewed_answer_text, q.answer_text) : t ? final(t.reviewed_text, t.original_text) : null,

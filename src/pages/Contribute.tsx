@@ -33,7 +33,10 @@ export function ContributePage() {
   return <ContributeForm key={`${type}-${type === 'T' ? '' : topicId}-${round}`} type={type} topicId={topic?.topic_id ?? null} onAgain={() => setRound(round + 1)} />
 }
 
+/** One recording with its text. */
+type Take = { clip: Clip | null; text: string; translation: string; language: LanguageCode; key: number }
 type Qa = NonNullable<Draft['question_answers']>[number] & { clip: Clip | null; key: number }
+const MAX_ITEMS = 20
 type Pair = { shi: string; other: string; context: string; key: number }
 
 const languageDir = (l: LanguageCode, script: Script) => (l === 'shi' ? script !== 'arabic' : l === 'fr' || l === 'en') ? 'ltr' : 'rtl'
@@ -51,13 +54,13 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
   const [clip, setClip] = useState<Clip | null>(null)
   const [text, setText] = useState('')
   const [script, setScript] = useState<Script>(settings.enabled_scripts[0] ?? 'arabic')
-  const [translation, setTranslation] = useState('')
-  const [translationLanguage, setTranslationLanguage] = useState<LanguageCode>(lang)
   const [dialect, setDialect] = useState('')
   const [notes, setNotes] = useState('')
   const nextKey = useRef(1)
   const emptyQa = (): Qa => ({ question_text: '', question_language: topicLanguage(topicId) ?? lang, answer_text: '', answer_script: script, alternative_answer: '', context: '', clip: null, key: nextKey.current++ })
   const emptyPair = (): Pair => ({ shi: '', other: '', context: '', key: nextKey.current++ })
+  const emptyTake = (): Take => ({ clip: null, text: '', translation: '', language: lang, key: nextKey.current++ })
+  const [takes, setTakes] = useState<Take[]>(() => [emptyTake()])
   const [qas, setQas] = useState<Qa[]>(() => [emptyQa()])
   const [pairs, setPairs] = useState<Pair[]>(() => [emptyPair()])
   const [fromShi, setFromShi] = useState(true)
@@ -78,7 +81,10 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
   const topic = topicById.get((type === 'T' ? pairTopic : topicId) ?? '')
   const draft: Draft = {
     task_type: type, topic_id: topic?.topic_id ?? null, dialect, notes, audio: [],
-    ...(type === 'A' && { transcription: { text, script, translation_text: translation, translation_language: translation.trim() ? translationLanguage : undefined }, audio: clip ? [{ clip }] : [] }),
+    ...(type === 'A' && {
+      transcriptions: takes.map((x) => ({ text: x.text, script, translation_text: x.translation, translation_language: x.translation.trim() ? x.language : undefined })),
+      audio: takes.flatMap((x, i) => (x.clip ? [{ clip: x.clip, item_position: i + 1 }] : [])),
+    }),
     ...(type === 'C' && { transcription: { text: passage?.text ?? text, script: passage?.script ?? script, passage_id: passage?.id }, audio: clip ? [{ clip }] : [] }),
     ...(type === 'B' && {
       question_answers: qas.map(({ clip: _c, key: _k, ...q }) => ({ ...q, answer_script: script })),
@@ -132,25 +138,26 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
     return <QuestionLayout sheet={sheet}><Steps current={2} /><ReviewStep draft={draft} topic={topic} onBack={() => setStage('edit')} onDone={(r) => { setReceipt(r); setStage('done'); reload(); window.scrollTo(0, 0) }} /></QuestionLayout>
   }
 
+  const several = takes.length > 1
+  function addTake() {
+    setTakes([...takes, { ...emptyTake(), language: takes[takes.length - 1]!.language }])
+    // Move to the new recording, so the next tap is on its record button.
+    requestAnimationFrame(() => {
+      const added = [...(formRef.current?.querySelectorAll<HTMLElement>('[data-take]') ?? [])].pop()
+      added?.scrollIntoView({ block: 'start' })
+      added?.querySelector<HTMLElement>('[role=group] button')?.focus({ preventScroll: true })
+    })
+  }
   const shiProps = { dir: languageDir('shi', script), lang: languageTag('shi', script) }
   const scriptChoice = settings.enabled_scripts.length > 1 && !passage && (
     <Choice legend={t('script')} name="script" value={script} onChange={setScript} options={settings.enabled_scripts.map((s) => ({ value: s, label: t(`script_${s}`) }))} />
   )
   const optional = (
-    <details className="group rounded-md border border-line open:border-field">
-      <summary className="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 font-semibold text-ink [&::-webkit-details-marker]:hidden">{t('optional_details')}<ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180" /></summary>
-      <div className="grid gap-5 border-t border-line p-4">
-        {type === 'A' && (
-          <>
-            <Field label={t('translation')} error={err('translation')}><TextArea dir="auto" maxLength={10000} value={translation} onChange={(e) => setTranslation(e.target.value)} /></Field>
-            {translation.trim() && <LanguageSelect label={t('translation_language')} value={translationLanguage} onChange={setTranslationLanguage} options={OTHER_LANGUAGES} />}
-          </>
-        )}
-        <Field label={t('region')} help={t('region_help')}><Input dir="auto" list="regions" maxLength={120} value={dialect} onChange={(e) => setDialect(e.target.value)} /></Field>
-        <datalist id="regions">{settings.region_suggestions.map((r) => <option key={r} value={r} />)}</datalist>
-        <Field label={t('notes')} error={err('notes')}><TextArea dir="auto" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-      </div>
-    </details>
+    <Details summary={t('optional_details')}>
+      <Field label={t('region')} help={t('region_help')}><Input dir="auto" list="regions" maxLength={120} value={dialect} onChange={(e) => setDialect(e.target.value)} /></Field>
+      <datalist id="regions">{settings.region_suggestions.map((r) => <option key={r} value={r} />)}</datalist>
+      <Field label={t('notes')} error={err('notes')}><TextArea dir="auto" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+    </Details>
   )
 
   return (
@@ -159,13 +166,38 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
       <form ref={formRef} noValidate className="grid gap-10" onSubmit={(e) => { e.preventDefault(); toReview() }}>
         {type === 'A' && (
           <>
-            <Step n={1} title={t('record_title')} error={err('audio')}><Recorder label={t('record_title')} clip={clip} onChange={setClip} maxSeconds={settings.max_recording_seconds} /></Step>
-            <Step n={2} title={t('transcription')}>
-              <div className="grid gap-4">
-                {scriptChoice}
-                <Field hideLabel label={t('transcription')} help={t('transcription_help')} error={err('text')}><TextArea {...shiProps} rows={5} maxLength={10000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+            {scriptChoice}
+            {takes.map((x, i) => {
+              const set = (patch: Partial<Take>) => setTakes((all) => all.map((y) => (y.key === x.key ? { ...y, ...patch } : y)))
+              const steps = (
+                <div className="grid gap-8">
+                  <Step n={1} title={t('record_title')} error={err(`audio${i}`)}>
+                    <Recorder label={several ? `${t('record_title')} ${i + 1}` : t('record_title')} brief={i > 0} clip={x.clip} onChange={(c) => set({ clip: c })} maxSeconds={settings.max_recording_seconds} />
+                  </Step>
+                  <Step n={2} title={t('transcription')}>
+                    <div className="grid gap-4">
+                      <Field hideLabel label={t('transcription')} help={i === 0 && t('transcription_help')} error={err(`text${i}`)}><TextArea {...shiProps} rows={several ? 3 : 5} maxLength={10000} value={x.text} onChange={(e) => set({ text: e.target.value })} /></Field>
+                      <Details summary={<>{t('translation')} <span className="text-sm font-normal text-muted">({t('optional')})</span></>}>
+                        <Field hideLabel label={t('translation')} error={err(`translation${i}`)}><TextArea dir="auto" maxLength={10000} value={x.translation} onChange={(e) => set({ translation: e.target.value })} /></Field>
+                        {x.translation.trim() && <LanguageSelect label={t('translation_language')} value={x.language} onChange={(language) => set({ language })} options={OTHER_LANGUAGES} />}
+                      </Details>
+                    </div>
+                  </Step>
+                </div>
+              )
+              return (
+                <div key={x.key} data-take>
+                  {/* Always the same elements, so adding a recording never interrupts one in progress. */}
+                  <Group plain={!several} title={t('recording_n', { n: i + 1 })} onRemove={() => { if (x.clip) URL.revokeObjectURL(x.clip.url); setErrors({}); setTakes(takes.filter((y) => y.key !== x.key)) }}>{steps}</Group>
+                </div>
+              )
+            })}
+            {takes.length < MAX_ITEMS && (
+              <div>
+                <Button look="secondary" className="min-h-13 w-full border-2 border-dashed! sm:w-auto sm:px-6" onClick={addTake}><Plus aria-hidden className="size-5" />{t('add_recording')}</Button>
+                <p className="mt-2 text-sm text-muted">{t('add_recording_help')}</p>
               </div>
-            </Step>
+            )}
           </>
         )}
 
@@ -219,7 +251,7 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
                 </Group>
               )
             })}
-            {qas.length < 20 && <Button look="secondary" className="justify-self-start" onClick={() => setQas([...qas, { ...emptyQa(), question_language: qas[qas.length - 1]!.question_language }])}><Plus aria-hidden className="size-4" />{t('add_question')}</Button>}
+            {qas.length < MAX_ITEMS && <Button look="secondary" className="justify-self-start" onClick={() => setQas([...qas, { ...emptyQa(), question_language: qas[qas.length - 1]!.question_language }])}><Plus aria-hidden className="size-4" />{t('add_question')}</Button>}
           </>
         )}
 
@@ -242,7 +274,7 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
                 </Group>
               )
             })}
-            {pairs.length < 20 && <Button look="secondary" className="justify-self-start" onClick={() => setPairs([...pairs, emptyPair()])}><Plus aria-hidden className="size-4" />{t('add_pair')}</Button>}
+            {pairs.length < MAX_ITEMS && <Button look="secondary" className="justify-self-start" onClick={() => setPairs([...pairs, emptyPair()])}><Plus aria-hidden className="size-4" />{t('add_pair')}</Button>}
             <Field label={t('topic_optional')} tag={t('optional')}>
               <Select value={pairTopic} onChange={(e) => setPairTopic(e.target.value)}>
                 <option value="">{t('no_topic')}</option>
@@ -285,15 +317,25 @@ function Step({ n, title, error, children }: { n: number; title: string; error?:
   )
 }
 
-function Group({ title, onRemove, children }: { title: string; onRemove?: () => void; children: React.ReactNode }) {
+function Details({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <details className="group/details rounded-md border border-line open:border-field">
+      <summary className="flex min-h-13 items-center justify-between gap-3 px-4 py-2.5 font-semibold text-ink [&::-webkit-details-marker]:hidden"><span>{summary}</span><ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open/details:rotate-180" /></summary>
+      <div className="grid gap-5 border-t border-line p-4">{children}</div>
+    </details>
+  )
+}
+
+/** `plain` hides the heading while there is only one item. */
+function Group({ title, onRemove, plain, children }: { title: string; plain?: boolean; onRemove?: () => void; children: React.ReactNode }) {
   const { t } = useI18n()
   return (
-    <fieldset className="border-t-2 border-ink pt-3">
-      <legend className="sr-only">{title}</legend>
-      <div className="mb-3 flex min-h-11 items-center justify-between">
+    <fieldset role={plain ? 'presentation' : undefined} className={plain ? '' : 'border-t-2 border-ink pt-3'}>
+      {!plain && <legend className="sr-only">{title}</legend>}
+      {!plain && <div className="mb-3 flex min-h-11 items-center justify-between">
         <h2 aria-hidden className="text-xl">{title}</h2>
         {onRemove && <Button look="quiet" onClick={onRemove} aria-label={`${t('remove')}: ${title}`}><Trash2 aria-hidden className="size-4" />{t('remove')}</Button>}
-      </div>
+      </div>}
       <div className="grid gap-5">{children}</div>
     </fieldset>
   )

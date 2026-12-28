@@ -9,10 +9,14 @@ export interface Draft {
   topic_id: string | null
   dialect: string
   notes: string
-  transcription?: { text: string; script: Script; translation_text?: string; translation_language?: LanguageCode; passage_id?: string }
+  /** Type A: one entry per recording. */
+  transcriptions?: { text: string; script: Script; translation_text?: string; translation_language?: LanguageCode }[]
+  /** Type C. */
+  transcription?: { text: string; script: Script; passage_id?: string }
   question_answers?: { question_text: string; question_language: LanguageCode; answer_text: string; answer_script: Script; alternative_answer: string; context: string }[]
   translations?: { source_text: string; source_language: LanguageCode; target_text: string; target_language: LanguageCode; shi_script: Script; context: string }[]
-  audio: { clip: Clip; question_position?: number }[]
+  /** Positions start at 1 and name the question or transcription a recording belongs to. */
+  audio: { clip: Clip; question_position?: number; item_position?: number }[]
 }
 export interface ConsentChoices { research: boolean; adult_or_guardian: boolean; public_release: boolean; voice_synthesis: boolean }
 export interface Receipt { record_code: string; withdrawal_code: string }
@@ -84,7 +88,7 @@ export async function submit(requestId: string, draft: Draft, consent: ConsentCh
       ...text, client_request_id: requestId, contributor_key: key, consent: { ...consent, version: CONSENT_VERSION },
       audio: audio.map((a) => ({
         mime_type: a.clip.mime, size_bytes: a.clip.blob.size, original_filename: a.clip.filename,
-        duration_seconds: a.clip.seconds?.toFixed(2), question_position: a.question_position,
+        duration_seconds: a.clip.seconds?.toFixed(2), question_position: a.question_position, item_position: a.item_position,
       })),
     },
   })

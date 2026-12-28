@@ -32,6 +32,16 @@ describe('exports', () => {
     const r = record({ task_type: 'B', question_answers: [qa('q1', 1), qa('q2', 2)] })
     expect(audioName(r, audio('a', { question_answer_id: 'q2', mime_type: 'audio/mp4' }))).toBe('TCH-000123-2_0402_QA_P0042.m4a')
   })
+  it('keeps each recording with its own text when a contribution has several', () => {
+    const t = (id: string, position: number, audio_file_id: string) => ({ id, position, audio_file_id, kind: 'spoken' as const, reading_passage_id: null, original_text: `text ${position}`, reviewed_text: null, script: 'arabic' as const,
+      translation_text: null, translation_language: null, reviewed_translation_text: null, check_state: 'verified' as const, is_verified: position === 1 })
+    // Neither list arrives in order.
+    const r = record({ audio_files: [audio('b', { is_verified: false }), audio('a')], transcriptions: [t('t2', 2, 'b'), t('t1', 1, 'a')] })
+    expect(textRows([r]).map((x) => [x.sample_id, x.text, x.audio_path, x.audio_verified])).toEqual([
+      ['TCH-000123-1', 'text 1', 'audio/TCH-000123-1_0402_NS_P0042.webm', true], ['TCH-000123-2', 'text 2', 'audio/TCH-000123-2_0402_NS_P0042.webm', false]])
+    expect(audioRows([r]).map((x) => [x.sample_id, x.text, x.verified])).toEqual([['TCH-000123-2', 'text 2', false], ['TCH-000123-1', 'text 1', true]])
+    expect(textRows([record({ audio_files: [audio('a')], transcriptions: [t('t1', 1, 'a')] })])[0]).toMatchObject({ sample_id: 'TCH-000123', audio_path: 'audio/TCH-000123_0402_NS_P0042.webm' })
+  })
   it('uses the reviewed text, keeps the original beside it, and never shows storage paths', () => {
     const r = record({ task_type: 'B', question_answers: [qa('q1', 1), qa('q2', 2)], audio_files: [audio('a', { question_answer_id: 'q2' })] })
     expect(textRows([r])[1]).toMatchObject({ sample_id: 'TCH-000123-2', text: 'reviewed', text_original: 'original', text_was_corrected: true, text_verified: false, audio_verified: true })
@@ -59,9 +69,11 @@ describe('forms and text', () => {
     expect(searchForm('الأسرة')).toBe(searchForm('الاسره'))
   })
   it('requires audio and text, and accepts repetitions and borrowed words', () => {
-    const d = { task_type: 'A' as const, topic_id: '01.01', dialect: '', notes: '', audio: [], transcription: { text: ' ', script: 'arabic' as const } }
-    expect(validateDraft(d)).toEqual({ audio: 'err_audio_required', text: 'err_text_required' })
-    expect(validateDraft({ ...d, audio: [{ clip: {} as never }], transcription: { text: 'أ أ أ weekend', script: 'arabic' } })).toEqual({})
+    const d = { task_type: 'A' as const, topic_id: '01.01', dialect: '', notes: '', audio: [], transcriptions: [{ text: ' ', script: 'arabic' as const }] }
+    expect(validateDraft(d)).toEqual({ audio0: 'err_audio_required', text0: 'err_text_required' })
+    expect(validateDraft({ ...d, audio: [{ clip: {} as never, item_position: 1 }], transcriptions: [{ text: 'أ أ أ weekend', script: 'arabic' }] })).toEqual({})
+    // The second of two recordings is missing its audio.
+    expect(validateDraft({ ...d, audio: [{ clip: {} as never, item_position: 1 }], transcriptions: [{ text: 'أزول', script: 'arabic' }, { text: 'تانميرت', script: 'arabic' }] })).toEqual({ audio1: 'err_audio_required' })
   })
   it('points to the right question-answer and translation fields', () => {
     const base = { topic_id: null, dialect: '', notes: 'x', audio: [] }

@@ -19,7 +19,7 @@ These follow pages 21 and 22 of the PDF.
 - Audio: `TCH-000123_0402_NS_P0042.webm` means record, topic without its dot, data type, contributor.
 - Data types: `NS` natural speech (A), `QA` question and answer (B), `RS` reading (C). `TR`, for translations, is an addition.
 - Languages: `shi` Tachelhit, `ary` Darija, `ar` Arabic, `fr` French, `en` English.
-- A submission with several pairs gives samples `TCH-000123-1`, `TCH-000123-2` and so on.
+- A submission with several recordings or pairs gives samples `TCH-000123-1`, `TCH-000123-2` and so on.
 
 Topic IDs such as `04.02` are text. If a spreadsheet turns them into numbers, import the CSV with that column set to Text.
 

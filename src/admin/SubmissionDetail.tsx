@@ -23,7 +23,7 @@ export function SubmissionDetail() {
   const page = useLoad(async () => {
     const { data, error } = await supabase.from('submissions')
       .select('*, contributors(anonymous_code), audio_files(*), transcriptions(*), question_answers(*), translation_pairs(*), reviews(*)')
-      .eq('id', id).order('created_at', { referencedTable: 'reviews', ascending: false }).order('position', { referencedTable: 'question_answers' }).order('position', { referencedTable: 'translation_pairs' }).maybeSingle()
+      .eq('id', id).order('created_at', { referencedTable: 'reviews', ascending: false }).order('position', { referencedTable: 'transcriptions' }).order('position', { referencedTable: 'question_answers' }).order('position', { referencedTable: 'translation_pairs' }).maybeSingle()
     if (error) throw error
     if (!data) throw new Error('not_found')
     return data as unknown as Detail
@@ -101,8 +101,9 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
           {closed && <Notice>The contributor withdrew this. Its text and audio are gone and only the record number remains.</Notice>}
 
           {d.transcriptions.map((t) => (
-            <section key={t.id} className="grid gap-4">
-              {audio(d.audio_files[0])}
+            <section key={t.id} className={`grid gap-4 ${d.transcriptions.length > 1 ? 'border-t-2 border-ink pt-4' : ''}`}>
+              {d.transcriptions.length > 1 && <h2 className="text-lg">Recording {t.position}</h2>}
+              {audio(d.audio_files.find((a) => a.id === t.audio_file_id))}
               {editor(t, 'text', t.kind === 'spoken' ? 'Transcription' : `Text that was read${t.reading_passage_id ? ' (from your reading texts)' : ' (written by the contributor)'}`, t.original_text, t.reviewed_text, t.script !== 'arabic')}
               {t.translation_text !== null && editor(t, 'translation', `Translation or summary (${LANGUAGE_NAMES[t.translation_language!]})`, t.translation_text, t.reviewed_translation_text)}
               {checker(t, t.kind === 'spoken' ? 'Transcription matches the recording' : 'Text matches the recording')}

@@ -24,6 +24,15 @@ You need a GitHub repository containing this code, a [Supabase](https://supabase
 
 Without a terminal, you can instead paste the files from `supabase/migrations` into the SQL Editor and run them in order. Do this once only, and do not mix it with `db push`.
 
+### Updating a database that already exists
+
+Each update adds new files to `supabase/migrations`. Run only the files you have not run yet, oldest first, **before** publishing the new website:
+
+- If you used `db push`: run `npx supabase db push --remote` again. It applies only the new files.
+- If you pasted the files into the SQL Editor: paste and run each new file once.
+
+The 28 December 2026 update adds one file, `20261228000500_several_recordings.sql`. Existing contributions are kept, and the previous website keeps working until you publish the new one.
+
 ## 2. Turn off public sign-up
 
 In Supabase, open **Authentication**, then the sign-in settings, and turn off **Allow new users to sign up**. An extra account would have no access to data anyway, but there is no reason to allow one. `supabase/config.jsonc` sets this only for the local copy.

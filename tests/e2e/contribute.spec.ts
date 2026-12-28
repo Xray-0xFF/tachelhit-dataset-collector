@@ -38,8 +38,9 @@ test('type A: record, replace, transcribe, consent and send', async ({ page }) =
   await page.getByRole('button', { name: 'Pause' }).click()
   expect(await page.locator('audio').evaluate((a: HTMLAudioElement) => a.paused)).toBe(true)
   await page.getByLabel('Write exactly what you said').fill(`  ${text}\n`)
-  await page.getByText('Optional details').click()
+  await page.locator('summary', { hasText: 'Translation or summary' }).click()
   await page.getByLabel('Translation or summary').fill('Hello everyone')
+  await page.getByText('Optional details').click()
   await page.getByLabel('Dialect or region').fill('Tiznit - تيزنيت')
   await page.getByRole('button', { name: 'Continue to review' }).click()
 
@@ -54,6 +55,54 @@ test('type A: record, replace, transcribe, consent and send', async ({ page }) =
   expect(sql(`select concat_ws('|', s.status, s.topic_id, s.dialect, s.consent_public_release, t.original_text, t.translation_language, a.is_stored, a.mime_type, a.duration_seconds > 1, t.is_verified)
     from submissions s join transcriptions t on t.submission_id = s.id join audio_files a on a.submission_id = s.id where record_code = '${code}'`))
     .toBe(`pending|04.02|Tiznit - تيزنيت|f|${text}|en|t|audio/webm|t|f`)
+})
+
+test('type A: several recordings, each with its own text', async ({ page }) => {
+  const texts = [unique('أزول'), unique('تانميرت'), unique('أركان')]
+  await page.goto('/catalog/04.03/a')
+  const files = page.locator('input[type=file]')
+  const boxes = page.getByLabel('Write exactly what you said')
+  const add = page.getByRole('button', { name: 'Add another recording' })
+  // Adding a recording does not interrupt the one in progress.
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await page.waitForTimeout(700)
+  await add.click()
+  await expect(page.getByRole('group', { name: 'Recording 2' }).getByText('Recording 2').last()).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeFocused()
+  await page.waitForTimeout(700)
+  await page.getByRole('button', { name: 'Stop recording' }).click()
+  await boxes.nth(0).fill(texts[0]!)
+  await add.click()
+  await add.click()
+  await expect(boxes).toHaveCount(4)
+  // The third is removed; the fourth takes its place.
+  await boxes.nth(2).fill('to be removed')
+  await boxes.nth(3).fill(texts[2]!)
+  await page.getByRole('button', { name: 'Remove: Recording 3' }).click()
+  await files.nth(1).setInputFiles({ name: 'third.wav', mimeType: 'audio/wav', buffer: wav(3) })
+  await page.getByRole('button', { name: 'Continue to review' }).click()
+  await expect(page.getByText('Add a recording.')).toHaveCount(1)
+  await expect(page.getByText('This field is required.')).toHaveCount(1)
+  await files.nth(0).setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: wav(2) })
+  await boxes.nth(1).fill(texts[1]!)
+  await accessible(page, 'several recordings')
+  await page.getByRole('button', { name: 'Continue to review' }).click()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(3)
+  await accessible(page, 'review of several recordings')
+  // Going back keeps everything.
+  await page.getByRole('button', { name: 'Go back and edit' }).click()
+  await expect(boxes.nth(2)).toHaveValue(texts[2]!)
+  await page.getByRole('button', { name: 'Continue to review' }).click()
+
+  // The connection drops at the second file; trying again completes the same record.
+  let sent = 0
+  await page.route('**/storage/v1/object/**', (r) => (++sent === 2 ? r.abort() : r.continue()))
+  await consentAndSend(page)
+  await expect(page.getByText('Your contribution has not been saved yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const { record: code } = await receipt(page)
+  expect(sql(`select string_agg(concat_ws(':', t.position, t.original_text, coalesce(a.original_filename, 'recorded'), a.is_stored), ',' order by t.position) from transcriptions t join audio_files a on a.id = t.audio_file_id join submissions s on s.id = t.submission_id where record_code = '${code}'`))
+    .toBe(`1:${texts[0]}:recorded:t,2:${texts[1]}:second.wav:t,3:${texts[2]}:third.wav:t`)
 })
 
 test('uploads: wrong and oversized files are refused, WAV is accepted', async ({ page }) => {

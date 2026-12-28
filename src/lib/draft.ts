@@ -13,19 +13,23 @@ const required = z.string().check(z.refine((v) => letters(v) > 0, key('err_text_
 /** The same rules the database enforces, checked early to give quick feedback. */
 const schema = z.object({
   notes: optional,
-  transcription: z.optional(z.object({ text: required, translation_text: optional })),
+  transcription: z.optional(z.object({ text: required })),
+  transcriptions: z.optional(z.array(z.object({ text: required, translation_text: optional }))),
   question_answers: z.optional(z.array(z.object({ question_text: required, answer_text: required, alternative_answer: optional, context: optional }))),
   translations: z.optional(z.array(z.object({ source_text: required, target_text: required, context: optional }))),
 })
 /** Names the form uses to show an error beside the right field. */
-const FIELD: Record<string, string> = { question_text: 'q', answer_text: 'a', alternative_answer: 'alt', context: 'ctx', source_text: 's', target_text: 't' }
+const FIELD: Record<string, string> = { text: 'text', translation_text: 'translation', question_text: 'q', answer_text: 'a', alternative_answer: 'alt', context: 'ctx', source_text: 's', target_text: 't' }
 
 export function validateDraft(d: Draft): Errors {
   const errors: Errors = {}
-  if ((d.task_type === 'A' || d.task_type === 'C') && !d.audio.length) errors.audio = 'err_audio_required'
+  if (d.task_type === 'C' && !d.audio.length) errors.audio = 'err_audio_required'
+  d.transcriptions?.forEach((_, i) => {
+    if (!d.audio.some((a) => a.item_position === i + 1)) errors[`audio${i}`] = 'err_audio_required'
+  })
   for (const { path, message } of schema.safeParse(d).error?.issues ?? []) {
     const [group, second, third] = path
-    const field = group === 'transcription' ? (second === 'text' ? 'text' : 'translation') : third !== undefined ? `${FIELD[String(third)]}${String(second)}` : String(group)
+    const field = group === 'transcription' ? 'text' : third !== undefined ? `${FIELD[String(third)]}${String(second)}` : String(group)
     errors[field] ??= message as StringKey
   }
   return errors

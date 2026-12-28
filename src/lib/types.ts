@@ -25,7 +25,7 @@ export interface AudioRow {
   mime_type: string; file_size_bytes: number; duration_seconds: number | null; check_state: CheckState; is_verified: boolean
 }
 export interface TranscriptionRow {
-  id: string; kind: 'spoken' | 'reading_text'; reading_passage_id: string | null; original_text: string; reviewed_text: string | null; script: Script
+  id: string; position: number; audio_file_id: string | null; kind: 'spoken' | 'reading_text'; reading_passage_id: string | null; original_text: string; reviewed_text: string | null; script: Script
   translation_text: string | null; translation_language: LanguageCode | null; reviewed_translation_text: string | null
   check_state: CheckState; is_verified: boolean
 }

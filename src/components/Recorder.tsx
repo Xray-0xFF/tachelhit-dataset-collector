@@ -8,7 +8,7 @@ import { Button, Notice } from './ui'
 
 const BARS = 36
 
-export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip: Clip | null; onChange: (c: Clip | null) => void; maxSeconds: number; label: string; compact?: boolean }) {
+export function Recorder({ clip, onChange, maxSeconds, label, compact, brief }: { clip: Clip | null; onChange: (c: Clip | null) => void; maxSeconds: number; label: string; compact?: boolean; /** Leaves out the advice already given above. */ brief?: boolean }) {
   const { t } = useI18n()
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording'>('idle')
   const [seconds, setSeconds] = useState(0)
@@ -132,7 +132,7 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
   }
 
   // The panel keeps its size when recording starts, so the button to stop is where the button to start was.
-  const panel = 'on-dark grid min-h-64 content-center justify-items-center gap-4 rounded-md p-5 text-center text-white'
+  const panel = `on-dark grid ${brief ? 'min-h-52' : 'min-h-64'} content-center justify-items-center gap-4 rounded-md p-5 text-center text-white`
   if (phase === 'recording') {
     return (
       <div role="group" aria-label={label} className={`${panel} bg-clay`}>
@@ -169,7 +169,7 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
   }
   return (
     <div>
-      {format && <p className="mb-3">{t('record_help')}</p>}
+      {format && !brief && <p className="mb-3">{t('record_help')}</p>}
       <div role="group" aria-label={label} className={`${panel} bg-ink`}>
         {format && (
           <Button className="min-h-16 bg-white! px-7 text-lg text-ink! hover:bg-sun!" busy={phase === 'starting'} onClick={() => void start()}>
@@ -177,7 +177,7 @@ export function Recorder({ clip, onChange, maxSeconds, label, compact }: { clip:
           </Button>
         )}
         {pickFile}
-        <p className="text-sm text-white/80">{format && <>{t('mic_note')} {t('max_length', { m: formatTime(maxSeconds) })}.<br /></>}{t('upload_formats')}.</p>
+        {!brief && <p className="text-sm text-white/80">{format && <>{t('mic_note')} {t('max_length', { m: formatTime(maxSeconds) })}.<br /></>}{t('upload_formats')}.</p>}
       </div>
       {problems}
     </div>

@@ -88,6 +88,35 @@ test('review speech, correct it, approve it, export it, delete it', async ({ pag
   expect(sql(`select count(*) from storage.objects where name like '${s.submission_id}/%'`)).toBe('0')
 })
 
+test('several recordings in one contribution: review each, export each with its text', async ({ page }) => {
+  const key = crypto.randomUUID() + crypto.randomUUID()
+  const [first, second] = [unique('الأول'), unique('الثاني')]
+  const files = [wav(1), wav(2)]
+  const c = anon()
+  const { data } = await c.rpc('begin_submission', { p: { client_request_id: crypto.randomUUID(), contributor_key: key, consent, topic_id: '16.09', task_type: 'A', transcriptions: [{ text: first }, { text: second }],
+    audio: files.map((f, i) => ({ mime_type: 'audio/wav', size_bytes: f.length, duration_seconds: i + 1, item_position: i + 1 })) } })
+  for (const [i, f] of files.entries()) await c.storage.from('recordings').upload(data.uploads[i].path, f, { contentType: 'audio/wav' })
+  const s = (await c.rpc('finalize_submission', { p_submission_id: data.submission_id, p_contributor_key: key })).data
+  await signIn(page, await user('admin', true))
+  await page.getByRole('heading', { name: 'Overview' }).waitFor()
+  await page.goto(`/admin/submissions/${s.submission_id}`)
+  const two = page.locator('section', { has: page.getByRole('heading', { name: 'Recording 2' }) })
+  await expect(two.getByLabel('Transcription', { exact: true })).toHaveValue(second)
+  await expect(two.getByText('0:02', { exact: true })).toBeVisible()
+  await two.getByRole('group', { name: /Transcription matches/ }).getByLabel('Verified').check()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByRole('button', { name: 'Save and keep approved' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Export' }).click()
+  await page.getByLabel('Topic').selectOption('16.09')
+  await page.getByRole('button', { name: 'Prepare export' }).click()
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'ZIP', exact: true }).click()])
+  const zip = unzipSync(await read(d))
+  const rows = JSON.parse(strFromU8(zip['manifest.json']!)).filter((r: any) => r.sample_id.startsWith(s.record_code)).sort((a: any, b: any) => a.sample_id.localeCompare(b.sample_id))
+  expect(rows.map((r: any) => [r.sample_id, r.text, r.verified])).toEqual([[`${s.record_code}-1`, first, false], [`${s.record_code}-2`, second, true]])
+  rows.forEach((r: any, i: number) => expect(Buffer.from(zip[r.audio_path]!)).toEqual(files[i]))
+})
+
 test('question-answer export, targets and progress', async ({ page }) => {
   const admin = await user('admin', true)
   const question = unique('How do you say "thank you"?')

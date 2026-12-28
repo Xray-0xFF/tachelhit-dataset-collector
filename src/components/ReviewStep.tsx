@@ -49,36 +49,45 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
   return (
     <div>
       <h1 ref={heading} tabIndex={-1} className="mb-5 text-3xl outline-none">{t('review_title')}</h1>
-      <dl className="grid gap-4 border-y-2 border-ink py-5">
-        {topic && <Row label={t('topic')}><span className="nums" dir="ltr">{topic.topic_id}</span> · <Ar>{topic.title_ar}</Ar></Row>}
+      <div className="grid gap-4 border-y-2 border-ink py-5">
+        {topic && <dl><Row label={t('topic')}><span className="nums" dir="ltr">{topic.topic_id}</span> · <Ar>{topic.title_ar}</Ar></Row></dl>}
         {draft.transcription && (
-          <>
+          <dl className="grid gap-4">
             {draft.audio[0] && <Row label={t('your_recording')}><div className="mt-1.5"><Player blob={draft.audio[0].clip.blob} url={draft.audio[0].clip.url} seconds={draft.audio[0].clip.seconds} /></div></Row>}
-            <Row label={t(draft.task_type === 'C' ? 'reading_text' : 'transcription')}><Text>{draft.transcription.text}</Text></Row>
-            {draft.transcription.translation_text?.trim() && <Row label={`${t('translation')} · ${t(`lang_${draft.transcription.translation_language!}`)}`}><Text>{draft.transcription.translation_text}</Text></Row>}
-          </>
+            <Row label={t('reading_text')}><Text>{draft.transcription.text}</Text></Row>
+          </dl>
         )}
+        {draft.transcriptions?.map((x, i, all) => {
+          const audio = draft.audio.find((a) => a.item_position === i + 1)
+          return (
+            <dl key={i} className="grid gap-3 border-t border-line pt-3">
+              {audio && <Row label={all.length > 1 ? t('recording_n', { n: i + 1 }) : t('your_recording')}><div className="mt-1.5"><Player blob={audio.clip.blob} url={audio.clip.url} seconds={audio.clip.seconds} /></div></Row>}
+              <Row label={t('transcription')}><Text>{x.text}</Text></Row>
+              {x.translation_text?.trim() && <Row label={`${t('translation')} · ${t(`lang_${x.translation_language!}`)}`}><Text>{x.translation_text}</Text></Row>}
+            </dl>
+          )
+        })}
         {draft.question_answers?.map((q, i) => {
           const audio = draft.audio.find((a) => a.question_position === i + 1)
           return (
-            <div key={i} className="grid gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
+            <dl key={i} className="grid gap-3 border-t border-line pt-3">
               <Row label={`${t('question')} ${i + 1} · ${t(`lang_${q.question_language}`)}`}><Text>{q.question_text}</Text></Row>
               <Row label={t('answer')}><Text>{q.answer_text}</Text>{audio && <div className="mt-2"><Player blob={audio.clip.blob} url={audio.clip.url} seconds={audio.clip.seconds} /></div>}</Row>
               {q.alternative_answer.trim() && <Row label={t('alternative')}><Text>{q.alternative_answer}</Text></Row>}
               {q.context.trim() && <Row label={t('context')}><Text>{q.context}</Text></Row>}
-            </div>
+            </dl>
           )
         })}
         {draft.translations?.map((p, i) => (
-          <div key={i} className="grid gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
+          <dl key={i} className="grid gap-3 border-t border-line pt-3">
             <Row label={t(`lang_${p.source_language}`)}><Text>{p.source_text}</Text></Row>
             <Row label={t(`lang_${p.target_language}`)}><Text>{p.target_text}</Text></Row>
             {p.context.trim() && <Row label={t('context')}><Text>{p.context}</Text></Row>}
-          </div>
+          </dl>
         ))}
-        {draft.dialect.trim() && <Row label={t('region')}><bdi>{draft.dialect}</bdi></Row>}
-        {draft.notes.trim() && <Row label={t('notes')}><Text>{draft.notes}</Text></Row>}
-      </dl>
+        {draft.dialect.trim() && <dl><Row label={t('region')}><bdi>{draft.dialect}</bdi></Row></dl>}
+        {draft.notes.trim() && <dl><Row label={t('notes')}><Text>{draft.notes}</Text></Row></dl>}
+      </div>
       <Button look="quiet" className="mt-2 px-0!" disabled={sending} onClick={onBack}>{t('back_edit')}</Button>
 
       <section aria-labelledby="consent" className="mt-8">
