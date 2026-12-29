@@ -174,9 +174,9 @@ function ContributeForm({ type, topicId, onAgain }: { type: TaskType; topicId: s
                   <Step n={1} title={t('record_title')} error={err(`audio${i}`)}>
                     <Recorder label={several ? `${t('record_title')} ${i + 1}` : t('record_title')} brief={i > 0} clip={x.clip} onChange={(c) => set({ clip: c })} maxSeconds={settings.max_recording_seconds} />
                   </Step>
-                  <Step n={2} title={t('transcription')}>
+                  <Step n={2} title={<>{t('transcription')} <span className="text-sm font-normal text-muted">({t('optional')})</span></>}>
                     <div className="grid gap-4">
-                      <Field hideLabel label={t('transcription')} help={i === 0 && t('transcription_help')} error={err(`text${i}`)}><TextArea {...shiProps} rows={several ? 3 : 5} maxLength={10000} value={x.text} onChange={(e) => set({ text: e.target.value })} /></Field>
+                      <Field hideLabel label={`${t('transcription')} (${t('optional')})`} help={i === 0 && <>{t('transcription_optional')} {t('transcription_help')}</>} error={err(`text${i}`)}><TextArea {...shiProps} rows={several ? 3 : 5} maxLength={10000} value={x.text} onChange={(e) => set({ text: e.target.value })} /></Field>
                       <Details summary={<>{t('translation')} <span className="text-sm font-normal text-muted">({t('optional')})</span></>}>
                         <Field hideLabel label={t('translation')} error={err(`translation${i}`)}><TextArea dir="auto" maxLength={10000} value={x.translation} onChange={(e) => set({ translation: e.target.value })} /></Field>
                         {x.translation.trim() && <LanguageSelect label={t('translation_language')} value={x.language} onChange={(language) => set({ language })} options={OTHER_LANGUAGES} />}
@@ -307,10 +307,10 @@ function topicLanguage(topicId: string | null): LanguageCode | null {
   return ({ '27.01': 'ary', '27.02': 'ar', '27.03': 'fr', '27.04': 'en' } as Record<string, LanguageCode>)[topicId ?? ''] ?? null
 }
 
-function Step({ n, title, error, children }: { n: number; title: string; error?: string | null; children: React.ReactNode }) {
+function Step({ n, title, error, children }: { n: number; title: React.ReactNode; error?: string | null; children: React.ReactNode }) {
   return (
     <section data-invalid={error ? '' : undefined}>
-      <h2 className="mb-3 flex items-center gap-3 text-xl"><span className="nums grid size-8 shrink-0 place-items-center rounded-sm border-[1.5px] border-ink text-base leading-none">{n}</span>{title}</h2>
+      <h2 className="mb-3 flex items-center gap-3 text-xl"><span className="nums grid size-8 shrink-0 place-items-center rounded-sm border-[1.5px] border-ink text-base leading-none">{n}</span><span>{title}</span></h2>
       {children}
       {error && <p role="alert" className="mt-2 font-medium text-clay">{error}</p>}
     </section>

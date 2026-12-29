@@ -14,7 +14,7 @@ const required = z.string().check(z.refine((v) => letters(v) > 0, key('err_text_
 const schema = z.object({
   notes: optional,
   transcription: z.optional(z.object({ text: required })),
-  transcriptions: z.optional(z.array(z.object({ text: required, translation_text: optional }))),
+  transcriptions: z.optional(z.array(z.object({ text: optional, translation_text: optional }))),
   question_answers: z.optional(z.array(z.object({ question_text: required, answer_text: required, alternative_answer: optional, context: optional }))),
   translations: z.optional(z.array(z.object({ source_text: required, target_text: required, context: optional }))),
 })

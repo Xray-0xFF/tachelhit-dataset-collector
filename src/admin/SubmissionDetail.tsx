@@ -47,8 +47,10 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
 
   const text = (row: { id: string }, field: string, current: string | null) => edits[`${row.id}:${field}`] ?? current ?? ''
   const check = (row: { id: string; check_state: CheckState }) => checks[row.id] ?? row.check_state
+  // A recording sent without text has nothing to verify until a reviewer writes it.
+  const written = (t: TranscriptionRow) => text(t, 'text', t.reviewed_text ?? t.original_text).trim() !== ''
   const items = [...d.transcriptions, ...d.question_answers, ...d.translation_pairs, ...d.audio_files]
-  const unchecked = items.filter((x) => check(x) !== 'verified').length
+  const unchecked = items.filter((x) => check(x) !== 'verified' || ('original_text' in x && !written(x))).length
   const dirty = Object.keys(edits).length + Object.keys(checks).length > 0 || note.trim() !== ''
 
   async function save(decision: Status | null) {
@@ -73,12 +75,12 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
     navigate(data?.[0] ? `/admin/submissions/${data[0].id}` : '/admin/submissions?status=pending')
   }
 
-  const editor = (row: { id: string }, field: string, label: string, original: string, reviewed: string | null, ltr = false) => {
+  const editor = (row: { id: string }, field: string, label: string, original: string | null, reviewed: string | null, ltr = false) => {
     const value = text(row, field, reviewed ?? original)
     return (
       <div>
         <Field label={label}><TextArea dir={ltr ? 'ltr' : 'auto'} disabled={closed} rows={Math.min(10, Math.max(2, Math.ceil(value.length / 70)))} value={value} onChange={(e) => setEdits({ ...edits, [`${row.id}:${field}`]: e.target.value })} /></Field>
-        {value.trim() !== original && <div className="mt-1.5 border-s-4 border-line bg-mist px-3 py-2 text-sm"><span className="text-muted">Original, kept unchanged: </span><Any className="whitespace-pre-wrap text-ink">{original}</Any></div>}
+        {original !== null && value.trim() !== original && <div className="mt-1.5 border-s-4 border-line bg-mist px-3 py-2 text-sm"><span className="text-muted">Original, kept unchanged: </span><Any className="whitespace-pre-wrap text-ink">{original}</Any></div>}
       </div>
     )
   }
@@ -106,7 +108,8 @@ function ReviewForm({ d, onSaved }: { d: Detail; onSaved: () => void }) {
               {audio(d.audio_files.find((a) => a.id === t.audio_file_id))}
               {editor(t, 'text', t.kind === 'spoken' ? 'Transcription' : `Text that was read${t.reading_passage_id ? ' (from your reading texts)' : ' (written by the contributor)'}`, t.original_text, t.reviewed_text, t.script !== 'arabic')}
               {t.translation_text !== null && editor(t, 'translation', `Translation or summary (${LANGUAGE_NAMES[t.translation_language!]})`, t.translation_text, t.reviewed_translation_text)}
-              {checker(t, t.kind === 'spoken' ? 'Transcription matches the recording' : 'Text matches the recording')}
+              {t.original_text === null && <p className="text-sm">The contributor sent no text. {written(t) ? 'This one was written by a reviewer.' : 'You can listen and write it here, or leave it empty.'}</p>}
+              {written(t) && checker(t, t.kind === 'spoken' ? 'Transcription matches the recording' : 'Text matches the recording')}
             </section>
           ))}
           {d.question_answers.map((q) => (

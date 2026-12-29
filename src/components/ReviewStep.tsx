@@ -62,7 +62,7 @@ export function ReviewStep({ draft, topic, onBack, onDone }: { draft: Draft; top
           return (
             <dl key={i} className="grid gap-3 border-t border-line pt-3">
               {audio && <Row label={all.length > 1 ? t('recording_n', { n: i + 1 }) : t('your_recording')}><div className="mt-1.5"><Player blob={audio.clip.blob} url={audio.clip.url} seconds={audio.clip.seconds} /></div></Row>}
-              <Row label={t('transcription')}><Text>{x.text}</Text></Row>
+              <Row label={t('transcription')}>{x.text.trim() ? <Text>{x.text}</Text> : <span className="text-muted">{t('not_written')}</span>}</Row>
               {x.translation_text?.trim() && <Row label={`${t('translation')} · ${t(`lang_${x.translation_language!}`)}`}><Text>{x.translation_text}</Text></Row>}
             </dl>
           )

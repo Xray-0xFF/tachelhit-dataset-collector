@@ -47,7 +47,7 @@ export function textRows(records: ExportRecord[]): Row[] {
       ...[...r.transcriptions].sort((a, b) => a.position - b.position).map((t: TranscriptionRow) => {
         const audio = r.audio_files.find((a) => a.id === t.audio_file_id)
         return row(t.position, r.transcriptions.length, {
-          text: final(t.reviewed_text, t.original_text), text_original: t.original_text, text_was_corrected: t.reviewed_text !== null, script: t.script,
+          text: final(t.reviewed_text, t.original_text), text_original: t.original_text, text_was_corrected: t.original_text !== null && t.reviewed_text !== null, script: t.script,
           translation: final(t.reviewed_translation_text, t.translation_text), translation_language: t.translation_language,
           audio_path: audioPath(r, audio), text_verified: t.is_verified, audio_verified: audio?.is_verified ?? null,
         })
